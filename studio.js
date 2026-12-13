@@ -351,6 +351,20 @@ let last=performance.now();
 let me={configured:false,signedIn:false,reachable:false};
 const newProjectKey=()=>crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random().toString(36).slice(2)}`;
 let currentProject={id:null,localKey:newProjectKey(),name:'Baseplate'},saving=false;
+const LOCAL_PROJECTS_KEY='neri-studio.projects.v1';
+function readLocalProjects(){
+ const raw=localStorage.getItem(LOCAL_PROJECTS_KEY);
+ if(!raw)return [];
+ const projects=JSON.parse(raw);
+ if(!Array.isArray(projects)||projects.some(p=>!p||typeof p.id!=='string'||typeof p.name!=='string'||!p.project||!Array.isArray(p.project.roots))){
+  throw new Error("Saved experiences data is invalid. Clear this site's browser storage to continue.")
+ }
+ return projects
+}
+function writeLocalProjects(projects){
+ try{localStorage.setItem(LOCAL_PROJECTS_KEY,JSON.stringify(projects))}
+ catch(e){throw new Error('Could not save in this browser. Its local storage may be full or disabled.')}
+}
 const projectPublishKey=(id=currentProject.id,localKey=currentProject.localKey)=>`neri-studio.publish-project.${id||localKey}`;
 const placePublishKey=placeId=>`neri-studio.publish-place.${placeId}`;
 function getProjectPlaceId(){
@@ -369,7 +383,7 @@ async function loadMe(){
  if(location.protocol==='file:'){me={configured:false,signedIn:false,reachable:false};updateUser();return}
  try{const r=await fetch('/auth/me',{cache:'no-store'});if(!r.ok)throw new Error(`OAuth status returned ${r.status}`);me=Object.assign({reachable:true},await r.json())}
  catch(e){me={configured:false,signedIn:false,reachable:false}}
- updateUser();$('#start-user').textContent=me.signedIn?`Signed in as ${me.name}`:'Sign in to see your saved experiences'}
+ updateUser();$('#start-user').textContent='Saved in this browser and on this device'}
 async function api(url,options={}){
  const r=await fetch(url,{cache:'no-store',...options}),body=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(body.error||`Request failed (${r.status})`);
@@ -385,37 +399,34 @@ function setStartMessage(s){$('#start-status').textContent=s}
 async function showStart(){
  if(mode!=='edit')stopMode();
  document.body.classList.add('start');$('#start').hidden=false;
- await loadMe();await loadProjects()}
-async function loadProjects(){
+ loadProjects()}
+function loadProjects(){
  const list=$('#project-list');list.replaceChildren();
- if(!me.reachable){setStartMessage('Open the Node-hosted app URL to sign in and access cloud saves.');return}
- if(!me.signedIn){setStartMessage('Sign in with Roblox to see experiences saved to your account.');return}
- if(!me.projectStoreConfigured){setStartMessage('Cloud saves are not configured on this server yet. Add the Supabase URL and service-role key in the server environment.');return}
- setStartMessage('Loading saved experiences…');
  try{
-  const rows=await api('/api/projects');
-  if(!rows.length){setStartMessage('No saved experiences yet. Select New to create one.');return}
+  const rows=readLocalProjects();
+  if(!rows.length){setStartMessage('No saved experiences on this device yet. Select New to create one.');return}
   setStartMessage('');
   rows.forEach(p=>{
    const row=E('div','project-row'),name=E('span','project-name'),date=E('span','project-date');
-   name.textContent=p.name;date.textContent=new Date(p.updated_at).toLocaleString();
+   name.textContent=p.name;date.textContent=new Date(p.updatedAt).toLocaleString();
    const open=E('button');open.textContent='Open';open.onclick=()=>openProject(p.id);
    const del=E('button','delete-project');del.textContent='Delete';del.onclick=()=>deleteProject(p.id,p.name);
    row.append(name,date,open,del);list.append(row)
   })
- }catch(e){setStartMessage(e.message)}
+ }catch(e){setStartMessage(`Could not load local experiences: ${e.message}`)}
 }
-async function openProject(id){
+function openProject(id){
  try{
-  const p=await api(`/api/projects/${encodeURIComponent(id)}`);
+  const p=readLocalProjects().find(project=>project.id===id);
+  if(!p)throw new Error('Experience not found in this browser.');
   restoreProject(p.project);currentProject={id:p.id,localKey:null,name:p.name};
   docs.splice(0);showDoc('vp');select(ws);showEditor();resize();log(`Opened "${p.name}"`)
- }catch(e){setStartMessage(e.message)}
+ }catch(e){setStartMessage(`Could not open experience: ${e.message}`)}
 }
-async function deleteProject(id,name){
+function deleteProject(id,name){
  if(!confirm(`Delete "${name}" from your saved experiences?`))return;
- try{await api(`/api/projects/${encodeURIComponent(id)}`,{method:'DELETE'});await loadProjects()}
- catch(e){setStartMessage(e.message)}
+ try{writeLocalProjects(readLocalProjects().filter(project=>project.id!==id));loadProjects()}
+ catch(e){setStartMessage(`Could not delete experience: ${e.message}`)}
 }
 function createNewProject(){
  dlg('New Experience','<label class="export-name">Experience name<input id="newname" type="text" value="Baseplate" maxlength="80"></label>',[
@@ -426,18 +437,15 @@ function createNewProject(){
 }
 async function saveProject(){
  if(saving)return;
- await loadMe();
- if(!me.reachable||!me.signedIn){dlg('Sign in required','Sign in with Roblox before saving experiences to your account.',[['Sign in',()=>location.href='/auth/login',1],['Cancel',closeDlg]]);return}
- if(!me.projectStoreConfigured){dlg('Cloud saves unavailable','The server needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY before cloud saves can be used.',[['Close',closeDlg,1]]);return}
  saving=true;$('#save-project').disabled=true;
  try{
-  const oldProjectKey=projectPublishKey();
-  const data={name:currentProject.name,project:projectData()};
-  const p=currentProject.id
-   ?await api(`/api/projects/${encodeURIComponent(currentProject.id)}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
-   :await api('/api/projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-  if(currentProject.localKey)moveProjectPlaceId(oldProjectKey,projectPublishKey(p.id,null));
-  currentProject={id:p.id,localKey:null,name:p.name};log(`Saved "${p.name}" to your Roblox account`);setStartMessage(`Saved "${p.name}".`);return p
+  const oldProjectKey=projectPublishKey(),id=currentProject.id||newProjectKey(),projects=readLocalProjects();
+  const p={id,name:currentProject.name,project:projectData(),updatedAt:new Date().toISOString()};
+  const existing=projects.findIndex(project=>project.id===id);
+  if(existing<0)projects.unshift(p);else projects[existing]=p;
+  writeLocalProjects(projects);
+  if(currentProject.localKey)moveProjectPlaceId(oldProjectKey,projectPublishKey(id,null));
+  currentProject={id,localKey:null,name:p.name};log(`Saved "${p.name}" on this device`);setStartMessage(`Saved "${p.name}" on this device.`);loadProjects();return p
  }catch(e){dlg('Save failed',e.message,[['Close',closeDlg,1]])}
  finally{saving=false;$('#save-project').disabled=false}
 }
@@ -515,5 +523,5 @@ const lockLand=async()=>{try{if(isTouch&&!document.fullscreenElement&&document.d
 lockLand();$('#rot').addEventListener('click',lockLand);
 addEventListener('pointerdown',()=>{if(isTouch&&!document.fullscreenElement)lockLand()});
 /* ---------- init ---------- */
-drawRibbon();drawDocs();renderTree();select(ws.kids[3]);resize();log('Baseplate template loaded.');loadMe().then(loadProjects);
+drawRibbon();drawDocs();renderTree();select(ws.kids[3]);resize();log('Baseplate template loaded.');loadProjects();loadMe();
 })();

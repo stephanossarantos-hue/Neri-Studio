@@ -1,14 +1,12 @@
 // Tiny server: serves the editor + "Sign in with Roblox" (OAuth 2.0 code flow with PKCE).
 // Needs Node 18+. No dependencies.  Config via environment variables:
 //   ROBLOX_CLIENT_ID, ROBLOX_CLIENT_SECRET, REDIRECT_URI (e.g. https://yourhost/auth/callback), PORT
-//   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (optional cloud project storage)
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {toPlaceXml}=require('./place-xml');
 const {ROBLOX_CLIENT_ID:CID,ROBLOX_CLIENT_SECRET:SECRET,REDIRECT_URI:REDIR,PORT=3000}=process.env;
 const configured=!!(CID&&SECRET&&REDIR),b64=b=>b.toString('base64url');
 const pending=new Map(),sessions=new Map(),ROOT=__dirname;
-const SUPABASE_URL=process.env.SUPABASE_URL?.replace(/\/+$/,''),SUPABASE_KEY=process.env.SUPABASE_SERVICE_ROLE_KEY;
-const storeConfigured=!!(SUPABASE_URL&&SUPABASE_KEY),serviceClasses=new Set(['Workspace','Players','Lighting','MaterialService','ReplicatedFirst','ReplicatedStorage','ServerScriptService','ServerStorage','StarterGui','StarterPack','StarterPlayer','Teams','SoundService','TextChatService']);
+const serviceClasses=new Set(['Workspace','Players','Lighting','MaterialService','ReplicatedFirst','ReplicatedStorage','ServerScriptService','ServerStorage','StarterGui','StarterPack','StarterPlayer','Teams','SoundService','TextChatService']);
 const childClasses=new Set(['Part','Model','Folder','Script','LocalScript','ModuleScript','PointLight','Camera','Terrain']);
 const OK=new Set(['index.html','manifest.json','studio.css','studio.js','three.min.js']),DIRS=['css','js','vendor'];
 const MIME={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json'};
@@ -34,19 +32,11 @@ function validateProject(project){
  project.roots.forEach(node=>walk(node,0,true));
  if(!project.roots.some(node=>node.cls==='Workspace'))throw new Error('Experience is missing its Workspace service.');
 }
-async function readProjectsDb(query,options={}){
- const url=`${SUPABASE_URL}/rest/v1/projects${query}`;
- const response=await fetch(url,{...options,headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${SUPABASE_KEY}`,'Content-Type':'application/json',...options.headers}});
- const text=await response.text();
- if(!response.ok){console.error(`Supabase request failed (${response.status}).`);throw Object.assign(new Error('Cloud storage request failed. Check the Supabase setup.'),{status:502})}
- return text?JSON.parse(text):[];
-}
 function currentUser(req){return sessions.get(cookie(req).sid)}
-function storeUnavailable(res){return fail(res,503,'Cloud saves are not configured on this server.')}
 http.createServer(async(req,res)=>{
  const u=new URL(req.url,'http://x'),p=u.pathname;
  try{
- if(p==='/auth/me'){const s=currentUser(req);return json(res,{configured,projectStoreConfigured:storeConfigured,signedIn:!!s,...(s||{})})}
+ if(p==='/auth/me'){const s=currentUser(req);return json(res,{configured,signedIn:!!s,...(s||{})})}
  if(p==='/auth/login'){
   if(!configured)return send(res,503,'Sign-in is not configured on this server.');
   const verifier=b64(crypto.randomBytes(32)),state=b64(crypto.randomBytes(16)),challenge=b64(crypto.createHash('sha256').update(verifier).digest());
@@ -66,38 +56,6 @@ http.createServer(async(req,res)=>{
  if(p.startsWith('/api/')){
   const user=currentUser(req);
   if(!user)return fail(res,401,'Sign in with Roblox first.');
-  if(p.startsWith('/api/projects')){
-   if(!storeConfigured)return storeUnavailable(res);
-   if(p==='/api/projects'&&req.method==='GET'){
-    const q=new URLSearchParams({select:'id,name,updated_at',owner_sub:`eq.${user.sub}`,order:'updated_at.desc'});
-    return json(res,await readProjectsDb(`?${q}`));
-   }
-   if(p==='/api/projects'&&req.method==='POST'){
-    const body=await readJson(req);const name=typeof body.name==='string'?body.name.trim():'';
-    if(!name||name.length>80)return fail(res,400,'Experience name must be 1 to 80 characters.');
-    try{validateProject(body.project)}catch(e){return fail(res,400,e.message)}
-    const rows=await readProjectsDb('?select=id,name,updated_at',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({id:crypto.randomUUID(),owner_sub:user.sub,name,project:body.project})});
-    return json(res,rows[0],201);
-   }
-   const match=p.match(/^\/api\/projects\/([0-9a-f-]{36})$/i);
-   if(!match)return fail(res,404,'Project not found.');
-   const id=match[1],filter=`?id=eq.${encodeURIComponent(id)}&owner_sub=eq.${encodeURIComponent(user.sub)}&select=id,name,project,updated_at`;
-   if(req.method==='GET'){
-    const rows=await readProjectsDb(filter);return rows.length?json(res,rows[0]):fail(res,404,'Experience not found.');
-   }
-   if(req.method==='PUT'){
-    const body=await readJson(req);const name=typeof body.name==='string'?body.name.trim():'';
-    if(!name||name.length>80)return fail(res,400,'Experience name must be 1 to 80 characters.');
-    try{validateProject(body.project)}catch(e){return fail(res,400,e.message)}
-    const rows=await readProjectsDb(filter,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({name,project:body.project,updated_at:new Date().toISOString()})});
-    return rows.length?json(res,rows[0]):fail(res,404,'Experience not found.');
-   }
-   if(req.method==='DELETE'){
-    const rows=await readProjectsDb(filter,{method:'DELETE',headers:{Prefer:'return=representation'}});
-    return rows.length?json(res,{deleted:true}):fail(res,404,'Experience not found.');
-   }
-   return fail(res,405,'Method not allowed.');
-  }
   if(p==='/api/publish'&&req.method==='POST'){
    const body=await readJson(req);const placeId=String(body.placeId||''),apiKey=String(body.apiKey||'');
    if(!/^\d{1,20}$/.test(placeId)||apiKey.length<8||apiKey.length>512||/[\r\n]/.test(apiKey))return fail(res,400,'Enter a valid Place ID and Open Cloud API key.');
