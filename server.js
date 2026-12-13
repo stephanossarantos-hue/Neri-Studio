@@ -5,12 +5,15 @@ const {toPlaceXml}=require('./place-xml');
 const {PORT=3000}=process.env;
 const ROOT=__dirname;
 const serviceClasses=new Set(['Workspace','Players','Lighting','MaterialService','ReplicatedFirst','ReplicatedStorage','ServerScriptService','ServerStorage','StarterGui','StarterPack','StarterPlayer','Teams','SoundService','TextChatService']);
-const childClasses=new Set(['Part','Model','Folder','Script','LocalScript','ModuleScript','PointLight','Camera','Terrain']);
+const childClasses=new Set(['Part','Model','Folder','ScreenGui','Frame','TextLabel','Script','LocalScript','ModuleScript','RemoteEvent','PointLight','Camera','Terrain']);
 const OK=new Set(['index.html','manifest.json','studio.css','studio.js','three.min.js','tutvideo.mp4']),DIRS=['css','js','vendor'];
 const MIME={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.mp4':'video/mp4'};
 const send=(res,code,body,type='text/plain',h={})=>{res.writeHead(code,{'Content-Type':type,...h});res.end(body)};
 const json=(res,o,code=200)=>send(res,code,JSON.stringify(o),'application/json',{'Cache-Control':'no-store'});
 const fail=(res,code,error)=>json(res,{error},code);
+function isValidRobloxOpenCloudKey(apiKey){
+ return typeof apiKey==='string'&&apiKey.length>=16&&apiKey.length<=1024&&!/\s/.test(apiKey);
+}
 async function readJson(req,max=2*1024*1024){
  const chunks=[];let size=0;
  for await(const chunk of req){size+=chunk.length;if(size>max)throw Object.assign(new Error('Request body is too large.'),{status:413});chunks.push(chunk)}
@@ -35,8 +38,8 @@ http.createServer(async(req,res)=>{
  if(p==='/health')return json(res,{ok:true});
  if(p.startsWith('/api/')){
   if(p==='/api/publish'&&req.method==='POST'){
-   const body=await readJson(req);const placeId=String(body.placeId||''),apiKey=String(body.apiKey||'');
-   if(!/^\d{1,20}$/.test(placeId)||apiKey.length<8||apiKey.length>512||/[\r\n]/.test(apiKey))return fail(res,400,'Enter a valid Place ID and Open Cloud API key.');
+   const body=await readJson(req);const placeId=String(body.placeId||''),apiKey=String(body.apiKey||'').trim();
+   if(!/^\d{1,20}$/.test(placeId)||!isValidRobloxOpenCloudKey(apiKey))return fail(res,400,'Enter a valid numeric Place ID and a valid Roblox Open Cloud API key.');
    try{validateProject(body.project)}catch(e){return fail(res,400,e.message)}
    let xml;try{xml=toPlaceXml(body.project)}catch(e){return fail(res,400,e.message)}
    const form=new FormData();
@@ -44,17 +47,23 @@ http.createServer(async(req,res)=>{
    form.append('fileContent',new Blob([xml],{type:'application/octet-stream'}),'experience.rbxlx');
    const response=await fetch(`https://apis.roblox.com/assets/v1/assets/${placeId}`,{method:'PATCH',headers:{'x-api-key':apiKey},body:form});
    const result=await response.json().catch(()=>({}));
-   if(!response.ok)return fail(res,502,`Roblox rejected the upload (HTTP ${response.status}). Check the Place ID and key permissions.`);
+   if(!response.ok){
+    if(response.status===401||response.status===403)return fail(res,401,`Roblox rejected the API key (${response.status}). Use a valid Roblox Open Cloud key with universe:publish access.`);
+    return fail(res,502,`Roblox rejected the upload (HTTP ${response.status}). Check the Place ID and key permissions.`);
+   }
    const operationId=typeof result.path==='string'?result.path.split('/').pop():result.operationId;
    return json(res,{operationId,message:operationId?'Roblox accepted the place and is processing it.':'Roblox accepted the place upload.'},202);
   }
   if(p==='/api/publish-status'&&req.method==='POST'){
-   const body=await readJson(req,16384),apiKey=String(body.apiKey||''),operationId=String(body.operationId||'');
-   if(!/^[\w-]{1,200}$/.test(operationId)||apiKey.length<8||apiKey.length>512||/[\r\n]/.test(apiKey))return fail(res,400,'Invalid publish status request.');
+   const body=await readJson(req,16384),apiKey=String(body.apiKey||'').trim(),operationId=String(body.operationId||'');
+   if(!/^[\w-]{1,200}$/.test(operationId)||!isValidRobloxOpenCloudKey(apiKey))return fail(res,400,'Invalid publish status request or Roblox Open Cloud API key.');
    const response=await fetch(`https://apis.roblox.com/assets/v1/operations/${encodeURIComponent(operationId)}`,{headers:{'x-api-key':apiKey}});
    const result=await response.json().catch(()=>({}));
-   if(!response.ok)return fail(res,502,`Roblox status check failed (HTTP ${response.status}).`);
-   return json(res,{done:!!result.done,error:result.error? 'Roblox could not process the uploaded place.':null});
+   if(!response.ok){
+    if(response.status===401||response.status===403)return fail(res,401,`Roblox rejected the API key (${response.status}).`);
+    return fail(res,502,`Roblox status check failed (HTTP ${response.status}).`);
+   }
+   return json(res,{done:!!result.done,error:result.error?'Roblox could not process the uploaded place.':null});
   }
   return fail(res,404,'Not found.');
  }
@@ -90,3 +99,6 @@ http.createServer(async(req,res)=>{
   return fail(res,500,'The request could not be completed. Please try again.');
  }
 }).listen(PORT,()=>console.log(`Studio on http://localhost:${PORT}`));
+```[span_0](start_span)[span_0](end_span)
+
+Which individual file (`index.html` or `studio.js`) do you want me to output by itself next?
