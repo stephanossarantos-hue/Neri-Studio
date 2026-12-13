@@ -76,15 +76,28 @@ function sync(n){if(!n.m)return;const p=n.p,m=n.m,mt=MATS[p.Material]||[.6,0];
 function setShape(n){n.m.geometry.dispose();n.m.geometry=geo(n.p.Shape);n.ol.geometry.dispose();n.ol.geometry=new T.EdgesGeometry(n.m.geometry)}
 function mk(cls,name,parent,props){const n={id:++uid,cls,name:name||cls,parent:parent||null,kids:[],open:false,p:Object.assign(def(cls),props||{})};if(parent)parent.kids.push(n);if(isPart(n))mesh3(n);return n}
 function kill(n){n.kids.slice().forEach(kill);if(n.m){scene.remove(n.m);P.splice(P.indexOf(n.m),1)}if(n.parent)n.parent.kids.splice(n.parent.kids.indexOf(n),1)}
-const ser=n=>({cls:n.cls,name:n.name,p:JSON.parse(JSON.stringify(n.p)),kids:n.kids.map(ser)});
-function build(j,par){const n=mk(j.cls,j.name,par,JSON.parse(JSON.stringify(j.p)));j.kids.forEach(k=>build(k,n));sync(n);return n}
+const ser=n=>({cls:n.cls,name:n.name,p:JSON.parse(JSON.stringify(n.p)),open:n.open,kids:n.kids.map(ser)});
+function build(j,par){const n=mk(j.cls,j.name,par,JSON.parse(JSON.stringify(j.p)));n.open=!!j.open;j.kids.forEach(k=>build(k,n));sync(n);return n}
+const projectData=()=>({version:1,roots:root.map(ser)});
+function restoreProject(data){
+ if(!data||data.version!==1||!Array.isArray(data.roots))throw new Error('Unsupported experience file.');
+ for(const r of root){r.kids.slice().forEach(kill);r.name=r.cls;r.p=def(r.cls);r.open=false}
+ for(const saved of data.roots){
+  if(!saved||typeof saved.cls!=='string')continue;
+  const target=root.find(r=>r.cls===saved.cls);
+  if(!target)continue;
+  target.name=String(saved.name||target.cls);target.p=Object.assign(def(target.cls),saved.p||{});target.open=!!saved.open;
+  if(Array.isArray(saved.kids))saved.kids.forEach(k=>build(k,target));
+ }
+}
 
 const root=[],ws=(()=>{let w;SVC.forEach(s=>{const n=mk(s);root.push(n);if(s==='Workspace')w=n});return w})();
-ws.open=true;mk('Camera','Camera',ws);mk('Terrain','Terrain',ws);
-(()=>{const b=mk('Part','Baseplate',ws,{Size:[512,16,512],Position:[0,-8,0],Color:'#6d6d6d',Anchored:true});
+function addBaseplate(){
+ const b=mk('Part','Baseplate',ws,{Size:[512,16,512],Position:[0,-8,0],Color:'#6d6d6d',Anchored:true});
  const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,64,64);x.fillStyle='#d9d9d9';x.beginPath();x.arc(32,32,11,0,7);x.fill();x.strokeStyle='#bdbdbd';x.lineWidth=2;x.strokeRect(0,0,64,64);
- const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(128,128);t.anisotropy=4;b.m.material.map=t;b.m.material.needsUpdate=true;b.noTex=1})();
-mk('Part','Part',ws,{Position:[0,.5,0],Color:'#a3a2a5'});
+ const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(128,128);t.anisotropy=4;b.m.material.map=t;b.m.material.needsUpdate=true;b.noTex=1;
+}
+ws.open=true;mk('Camera','Camera',ws);mk('Terrain','Terrain',ws);addBaseplate();mk('Part','Part',ws,{Position:[0,.5,0],Color:'#a3a2a5'});
 
 /* ---------- output ---------- */
 function log(msg,cls){const l=$('#log'),d=new Date(),f=n=>String(n).padStart(2,'0'),r=E('div',cls||'');
@@ -171,7 +184,7 @@ function zoomTo(n){if(!n.m)return;const d=new T.Vector3();cam.getWorldDirection(
 const R=(i,l,a,o)=>({i,l,a,o});
 const TOOLS=[R('select','Select','tool:select'),R('move','Move','tool:move'),R('scale','Scale','tool:scale'),R('rot','Rotate','tool:rot')];
 const RIB={
-FILE:[],
+FILE:[['Experience',[R('save','Save','save'),R('home','My Experiences','home'),R('new','New','new')]]],
 HOME:[['Clipboard',[R('paste','Paste','paste'),R('copy','Copy','copy'),R('cut','Cut','cut'),R('dup','Duplicate','dup')]],['Tools',TOOLS],['Insert',[R('part','Part','ins:Part'),R('model','Model','ins:Model'),R('Script','Script','ins:Script')]],['Test',[R('play','Play','play'),R('run','Run','run'),R('stop','Stop','stop')]],['File',[R('pub','Publish to Roblox','publish')]]],
 MODEL:[['Tools',TOOLS],['Parts',[R('part','Block','shape:Block'),R('ball','Sphere','shape:Ball'),R('wedge','Wedge','shape:Wedge'),R('cyl','Cylinder','shape:Cylinder')]],['Edit',[R('dup','Duplicate','dup'),R('cut','Delete','del')]]],
 AVATAR:[['Rig',[R('dis','Rig Builder','',1),R('dis','Avatar Settings','',1)]]],
@@ -185,14 +198,14 @@ function markRibbon(){$$('.rb').forEach(b=>{const a=b.dataset.a;b.classList.togg
  if(a==='play'||a==='run')b.classList.toggle('off',mode!=='edit');if(a==='stop')b.classList.toggle('off',mode==='edit');
  if(a&&a.startsWith('view:'))b.classList.toggle('on',vis[a.slice(5)])})}
 const vis={exp:true,prp:true,out:true};
-function ctxFile(x,y){ctx.innerHTML='';[['Publish to Roblox...',()=>act('publish')],['New',()=>location.reload()]].forEach(([l,f])=>{const d=E('div','ci',`<span>${l}</span>`);d.onclick=()=>{ctx.hidden=true;f()};ctx.append(d)});ctx.hidden=false;ctx.style.left=x+'px';ctx.style.top=y+'px'}
+function ctxFile(x,y){ctx.innerHTML='';[['Publish to Roblox...',()=>act('publish')],['Save',()=>act('save')],['My Experiences',()=>act('home')],['New',()=>act('new')]].forEach(([l,f])=>{const d=E('div','ci',`<span>${l}</span>`);d.onclick=()=>{ctx.hidden=true;f()};ctx.append(d)});ctx.hidden=false;ctx.style.left=x+'px';ctx.style.top=y+'px'}
 function act(a){if(!a)return;const[k,v]=a.split(':');
  if(k==='tool'){tool=v;buildH()}
  else if(k==='ins')insert(v,sel&&!isScr(sel)?sel:ws);
  else if(k==='shape')insert('Part',ws,{Shape:v,Size:v==='Ball'?[2,2,2]:[4,1,2]});
  else if(k==='copy'&&sel)clipSet(sel);else if(k==='cut'&&sel&&!protectedN(sel)){clipSet(sel);delNode(sel)}
  else if(k==='paste')pasteInto(sel||ws);else if(k==='dup'&&sel)dupNode(sel);else if(k==='del'&&sel)delNode(sel);
- else if(k==='publish')openPublish();else if(k==='play')startMode('play');else if(k==='run')startMode('run');else if(k==='stop')stopMode();
+ else if(k==='publish')openPublish();else if(k==='save')saveProject();else if(k==='home')showStart();else if(k==='new')createNewProject();else if(k==='play')startMode('play');else if(k==='run')startMode('run');else if(k==='stop')stopMode();
  else if(k==='view'){vis[v]=!vis[v];$(v==='exp'?'#exp':v==='prp'?'#prp':'#out').style.display=vis[v]?'':'none';if(v==='out')$('#out').classList.toggle('hide',!vis.out);$('#right').style.display=vis.exp||vis.prp?'':'none';resize()}
  markRibbon()}
 $$('#mtog button').forEach(b=>b.onclick=()=>$(b.dataset.t==='right'?'#right':'#out').classList.toggle('open'));
@@ -332,23 +345,109 @@ function editStep(dt){const sp=(keys.ShiftLeft?5:28)*dt,f=(keys.KeyW?1:0)-(keys.
 
 /* ---------- loop ---------- */
 let last=performance.now();
-(function loop(t){requestAnimationFrame(loop);const dt=Math.min((t-last)/1000,.05);last=t;if(activeDoc==='vp'||mode==='play'){if(mode==='play'&&pl)playStep(dt);else editStep(dt);ren.render(scene,cam)}})(last);
+(function loop(t){requestAnimationFrame(loop);const dt=Math.min((t-last)/1000,.05);last=t;if(document.body.classList.contains('start'))return;if(activeDoc==='vp'||mode==='play'){if(mode==='play'&&pl)playStep(dt);else editStep(dt);ren.render(scene,cam)}})(last);
 
 /* ---------- Roblox sign-in + publish ---------- */
 let me={configured:false,signedIn:false,reachable:false};
+let currentProject={id:null,name:'Baseplate'},saving=false;
 function updateUser(){const im=$('#uimg');$('#uname').textContent=me.signedIn?me.name:'Sign in';im.hidden=!(me.signedIn&&me.picture);if(me.signedIn&&me.picture)im.src=me.picture}
 async function loadMe(){
  if(location.protocol==='file:'){me={configured:false,signedIn:false,reachable:false};updateUser();return}
  try{const r=await fetch('/auth/me',{cache:'no-store'});if(!r.ok)throw new Error(`OAuth status returned ${r.status}`);me=Object.assign({reachable:true},await r.json())}
  catch(e){me={configured:false,signedIn:false,reachable:false}}
- updateUser()}
+ updateUser();$('#start-user').textContent=me.signedIn?`Signed in as ${me.name}`:'Sign in to see your saved experiences'}
+async function api(url,options={}){
+ const r=await fetch(url,{cache:'no-store',...options}),body=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(body.error||`Request failed (${r.status})`);
+ return body}
 function dlg(title,html,btns){$('#pubh').textContent=title;$('#pubb').innerHTML=html;const b=$('#pubbtn');b.innerHTML='';btns.forEach(([l,f,pri])=>{const x=E('button',pri?'pri':'');x.textContent=l;x.onclick=f;b.append(x)});$('#pub').hidden=false}
 const closeDlg=()=>$('#pub').hidden=true;
-const projectNameField='<label class="export-name">Project name<input id="gname" type="text" value="Baseplate"></label>';
-function exportProject(){const n=($('#gname')?.value||'Baseplate').trim()||'Baseplate',a=E('a');
- a.href=URL.createObjectURL(new Blob([JSON.stringify({name:n,owner:me.signedIn?me.sub:null,workspace:ser(ws)})],{type:'application/json'}));
+function exportProject(){const n=currentProject.name||'Baseplate',a=E('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({name:n,project:projectData()},null,2)],{type:'application/json'}));
  a.download=n.replace(/[^\w-]+/g,'_')+'.studio.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
  log(`Exported project file "${n}"`);closeDlg()}
+function showEditor(){document.body.classList.remove('start');$('#start').hidden=true}
+function setStartMessage(s){$('#start-status').textContent=s}
+async function showStart(){
+ if(mode!=='edit')stopMode();
+ document.body.classList.add('start');$('#start').hidden=false;
+ await loadMe();await loadProjects()}
+async function loadProjects(){
+ const list=$('#project-list');list.replaceChildren();
+ if(!me.reachable){setStartMessage('Open the Node-hosted app URL to sign in and access cloud saves.');return}
+ if(!me.signedIn){setStartMessage('Sign in with Roblox to see experiences saved to your account.');return}
+ if(!me.projectStoreConfigured){setStartMessage('Cloud saves are not configured on this server yet. Add the Supabase URL and service-role key in the server environment.');return}
+ setStartMessage('Loading saved experiences…');
+ try{
+  const rows=await api('/api/projects');
+  if(!rows.length){setStartMessage('No saved experiences yet. Select New to create one.');return}
+  setStartMessage('');
+  rows.forEach(p=>{
+   const row=E('div','project-row'),name=E('span','project-name'),date=E('span','project-date');
+   name.textContent=p.name;date.textContent=new Date(p.updated_at).toLocaleString();
+   const open=E('button');open.textContent='Open';open.onclick=()=>openProject(p.id);
+   const del=E('button','delete-project');del.textContent='Delete';del.onclick=()=>deleteProject(p.id,p.name);
+   row.append(name,date,open,del);list.append(row)
+  })
+ }catch(e){setStartMessage(e.message)}
+}
+async function openProject(id){
+ try{
+  const p=await api(`/api/projects/${encodeURIComponent(id)}`);
+  restoreProject(p.project);currentProject={id:p.id,name:p.name};
+  docs.splice(0);showDoc('vp');select(ws);showEditor();resize();log(`Opened "${p.name}"`)
+ }catch(e){setStartMessage(e.message)}
+}
+async function deleteProject(id,name){
+ if(!confirm(`Delete "${name}" from your saved experiences?`))return;
+ try{await api(`/api/projects/${encodeURIComponent(id)}`,{method:'DELETE'});await loadProjects()}
+ catch(e){setStartMessage(e.message)}
+}
+function createNewProject(){
+ dlg('New Experience','<label class="export-name">Experience name<input id="newname" type="text" value="Baseplate" maxlength="80"></label>',[
+  ['Create',()=>{const name=$('#newname').value.trim()||'Baseplate';closeDlg();root.forEach(r=>r.kids.slice().forEach(kill));ws.open=true;mk('Camera','Camera',ws);mk('Terrain','Terrain',ws);addBaseplate();mk('Part','Part',ws,{Position:[0,.5,0],Color:'#a3a2a5'});docs.splice(0);showDoc('vp');currentProject={id:null,name};select(ws);showEditor();resize();log(`Created "${name}"`)},1],
+  ['Cancel',closeDlg]
+ ]);
+ setTimeout(()=>$('#newname')?.select(),0)
+}
+async function saveProject(){
+ if(saving)return;
+ await loadMe();
+ if(!me.reachable||!me.signedIn){dlg('Sign in required','Sign in with Roblox before saving experiences to your account.',[['Sign in',()=>location.href='/auth/login',1],['Cancel',closeDlg]]);return}
+ if(!me.projectStoreConfigured){dlg('Cloud saves unavailable','The server needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY before cloud saves can be used.',[['Close',closeDlg,1]]);return}
+ saving=true;$('#save-project').disabled=true;
+ try{
+  const data={name:currentProject.name,project:projectData()};
+  const p=currentProject.id
+   ?await api(`/api/projects/${encodeURIComponent(currentProject.id)}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+   :await api('/api/projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  currentProject={id:p.id,name:p.name};log(`Saved "${p.name}" to your Roblox account`);setStartMessage(`Saved "${p.name}".`);return p
+ }catch(e){dlg('Save failed',e.message,[['Close',closeDlg,1]])}
+ finally{saving=false;$('#save-project').disabled=false}
+}
+$('#start-new').onclick=createNewProject;$('#start-refresh').onclick=showStart;
+$('#start-login').onclick=async()=>{await loadMe();if(me.reachable&&me.configured)location.href='/auth/login';else setStartMessage('Roblox sign-in is unavailable. Configure the Node server OAuth settings first.')};
+$('#save-project').onclick=saveProject;
+function publishForm(){return `<p>Publish a Roblox place owned by your account. Create an Open Cloud API key with <code>universe:publish</code> access and enter its Place ID below. The key is sent only to this server for this request and is not saved.</p><label class="export-name">Place ID<input id="place-id" inputmode="numeric" autocomplete="off"></label><label class="export-name">Open Cloud API key<input id="publish-key" type="password" autocomplete="off"></label><small><a href="https://create.roblox.com/dashboard/credentials" target="_blank" rel="noopener">Manage API keys</a></small><div id="publish-status" role="status"></div>`}
+async function publishProject(){
+ const placeId=$('#place-id').value.trim(),status=$('#publish-status');let key=$('#publish-key').value.trim();
+ if(!/^\d+$/.test(placeId)||!key){status.textContent='Enter a numeric Place ID and an API key.';return}
+ const button=$('#pubbtn button.pri');if(button)button.disabled=true;
+ $('#publish-key').value='';
+ status.textContent='Uploading place…';
+ try{
+  const result=await api('/api/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({placeId,apiKey:key,project:projectData()})});
+  status.textContent=result.message||'Roblox accepted the place upload.';
+  if(result.operationId){
+   for(let i=0;i<20;i++){
+    await new Promise(resolve=>setTimeout(resolve,1500));
+    const state=await api('/api/publish-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operationId:result.operationId,apiKey:key})});
+    if(state.done){status.textContent=state.error?`Publish failed: ${state.error}`:'Roblox finished processing the place.';break}
+   }
+  }
+ }catch(e){status.textContent=e.message}
+ finally{key='';if(button)button.disabled=false}
+}
 async function openPublish(){await loadMe();
  if(!me.reachable){
   const reason=location.protocol==='file:'
@@ -362,15 +461,14 @@ async function openPublish(){await loadMe();
   return dlg('Roblox sign-in unavailable',`${reason}<br><br>This editor can export its current project while offline.<br><br>${projectNameField}`,actions);
  }
  if(!me.configured)return dlg('Roblox sign-in unavailable',`The server is running, but OAuth is not configured. Set ROBLOX_CLIENT_ID, ROBLOX_CLIENT_SECRET and REDIRECT_URI on the server, then restart it.<br><br>You can still export the current project.<br><br>${projectNameField}`,[['Export project',exportProject,1],['Close',closeDlg]]);
- if(!me.signedIn)return dlg('Sign in with Roblox','Continue to Roblox to sign in. This grants account identity only; it does not publish an experience.',[['Sign in with Roblox',()=>location.href='/auth/login',1],['Export project',exportProject],['Cancel',closeDlg]]);
- dlg('Publish to Roblox',`Signed in as <b id="pn1"></b> (@<span id="pn2"></span>).<br><br>This editor currently exports a .studio.json project; it does not upload a Roblox experience.<br><br>${projectNameField}`,[['Export project',exportProject,1],['Sign out',()=>location.href='/auth/logout'],['Close',closeDlg]]);
- $('#pn1').textContent=me.name;$('#pn2').textContent=me.username}
-$('#user').onclick=openPublish;$('#pub').addEventListener('pointerdown',e=>{if(e.target.id==='pub')closeDlg()});loadMe();
+ if(!me.signedIn)return dlg('Sign in with Roblox','Continue to Roblox, then provide your own Open Cloud API key when publishing. Sign-in alone does not grant publishing access.',[['Sign in with Roblox',()=>location.href='/auth/login',1],['Export project',exportProject],['Cancel',closeDlg]]);
+ dlg('Publish to Roblox',`Signed in as <b>${me.name.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</b>.<br><br>${publishForm()}`,[['Publish',publishProject,1],['Export project',exportProject],['Close',closeDlg]])}
+$('#user').onclick=openPublish;$('#pub').addEventListener('pointerdown',e=>{if(e.target.id==='pub')closeDlg()});
 /* ---------- landscape lock (works where the WebView/browser allows it) ---------- */
 const lockLand=async()=>{try{if(isTouch&&!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen()}catch(e){}
  try{const o=screen.orientation;if(o&&o.lock)await o.lock('landscape')}catch(e){}};
 lockLand();$('#rot').addEventListener('click',lockLand);
 addEventListener('pointerdown',()=>{if(isTouch&&!document.fullscreenElement)lockLand()});
 /* ---------- init ---------- */
-drawRibbon();drawDocs();renderTree();select(ws.kids[3]);resize();log('Baseplate template loaded.');
+drawRibbon();drawDocs();renderTree();select(ws.kids[3]);resize();log('Baseplate template loaded.');loadMe().then(loadProjects);
 })();

@@ -5,6 +5,28 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:default}
 input,select,textarea{font:inherit;color:var(--tx)}
 body{display:flex;flex-direction:column}
 svg{display:block}
+/* saved experiences start page */
+#start{display:none;position:fixed;inset:0;z-index:10;flex-direction:column;background:var(--m);color:var(--tx)}
+#start[hidden]{display:none}
+body.start #start{display:flex}
+body.start #menubar,body.start #ribbon,body.start #main{display:none}
+.start-header{min-height:54px;padding:8px 12px;display:flex;align-items:center;gap:12px;background:var(--rb);border-bottom:1px solid var(--ln)}
+.start-header h1{font-size:16px;font-weight:600;margin-bottom:3px}
+.start-header span{color:var(--dm);font-size:11px}
+.start-actions{display:flex;align-items:center;gap:4px;margin-left:auto}
+.start-actions button,#save-project{height:24px;padding:0 10px;background:#3a3a3a;border:1px solid #555;border-radius:2px}
+.start-actions button:hover,#save-project:hover{background:#4a4a4a;border-color:#0d99ff}
+.start-actions .pri{background:#0b5ba5;border-color:#0d99ff}
+#start-status{padding:10px 12px;color:#aaa;min-height:36px}
+#project-list{overflow:auto;max-width:900px;width:100%;padding:0 12px}
+.project-row{display:flex;align-items:center;min-height:34px;border-top:1px solid #383838;gap:8px}
+.project-row:last-child{border-bottom:1px solid #383838}
+.project-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-date{color:var(--dm);font-size:11px}
+.project-row button{height:22px;padding:0 8px;background:#333;border:1px solid #555;border-radius:2px}
+.project-row button:hover{background:#444;border-color:#0d99ff}
+.project-row .delete-project{color:#e5a0a0}
+.start-footer{padding:10px 12px;color:#777;font-size:11px}
 /* menubar */
 #menubar{height:24px;background:var(--m);display:flex;align-items:flex-end;border-bottom:1px solid var(--ln);flex:none;padding-top:2px}
 #tabs{display:flex}
@@ -13,6 +35,7 @@ svg{display:block}
 #tabs button.on{background:var(--rb);color:#fff;border:1px solid var(--ln);border-bottom:0}
 #mtog{display:none;margin-left:auto}
 #mtog button{padding:0 10px;height:22px;color:#bbb}
+#save-project{height:20px;margin:0 4px 1px 8px;padding:0 7px;font-size:11px}
 /* ribbon */
 #ribbon{height:82px;background:var(--rb);border-bottom:1px solid var(--ln);display:flex;flex:none;overflow-x:auto;overflow-y:hidden}
 .grp{display:flex;flex-direction:column;border-right:1px solid #1c1c1c;padding:3px 4px 0;flex:none}
@@ -118,6 +141,10 @@ body.play #doctabs .dt:not(:first-child){display:none}
  .row{height:28px}.pr{height:30px}.pn{line-height:30px}.pv input[type=text],.pv select{height:28px}
  .pl{display:block;width:20px;height:20px}
  #tabs button{padding:0 9px}
+ .start-header{align-items:flex-start;flex-wrap:wrap}
+ .start-actions{width:100%;margin-left:0}
+ #project-list{padding:0 8px}
+ .project-date{display:none}
 }
 
 /* landscape phones / short screens: keep the desktop layout, compact it */
@@ -151,7 +178,11 @@ body.play #doctabs .dt:not(:first-child){display:none}
 #pubb input{width:100%;height:24px;margin-top:6px;background:var(--in);border:1px solid #3a3a3a;padding:0 6px;outline:0}
 .export-name{display:block;margin-top:10px}
 #pubb .export-name input{display:block}
-#pub .dlg{width:300px}
+#pub .dlg{width:min(380px,calc(100vw - 24px))}
+#pubb p{margin-bottom:8px}
+#pubb code{color:#ddd;background:#222;padding:1px 3px}
+#pubb a{color:#8ec7ff}
+#publish-status{min-height:16px;margin-top:8px;color:#bbb}
 #pub .dlg button.pri{background:#0b5ba5;border-color:#0d99ff}
 #settings{position:fixed;inset:0;z-index:80;background:#0008;display:flex;align-items:center;justify-content:center}
 #settings[hidden]{display:none}
