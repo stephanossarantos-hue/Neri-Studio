@@ -15,6 +15,10 @@ model:sv(`<path d="M8 1.5l6 3v7l-6 3-6-3v-7z" fill="#5b8fd1" ${K}/><path d="M2 4
 Script:sv(`<rect x="3" y="1.5" width="10" height="13" fill="#e8eaed" ${K}/><path d="M5 5h6M5 8h6M5 11h4" stroke="#1a73e8" stroke-width="1.2"/>`),
 LocalScript:sv(`<rect x="3" y="1.5" width="10" height="13" fill="#e8eaed" ${K}/><path d="M5 5h6M5 8h6M5 11h4" stroke="#2e9e4f" stroke-width="1.2"/>`),
 ModuleScript:sv(`<rect x="3" y="1.5" width="10" height="13" fill="#e8eaed" ${K}/><path d="M5 5h6M5 8h6M5 11h4" stroke="#9c4fd0" stroke-width="1.2"/>`),
+RemoteEvent:sv(`<circle cx="8" cy="8" r="5.5" fill="#e67e22" ${K}/><circle cx="8" cy="8" r="2.2" fill="#fff"/>`),
+ScreenGui:sv(`<rect x="2" y="2.5" width="12" height="11" rx="1.5" fill="#4f8ef7" ${K}/><rect x="3.5" y="4" width="9" height="8" fill="#dceaff"/>`),
+Frame:sv(`<rect x="2.5" y="3" width="11" height="10" rx="1" fill="#8faadc" ${K}/><rect x="4" y="4.5" width="8" height="7" fill="none" stroke="#fff" stroke-width=".9"/>`),
+TextLabel:sv(`<rect x="2" y="3" width="12" height="10" rx="1" fill="#f3f4f6" ${K}/><path d="M4.5 6h7M8 6v5" stroke="#222" stroke-width="1.3"/>`),
 Workspace:sv(`<circle cx="8" cy="8" r="6.3" fill="#3b8ee6" ${K}/><path d="M2 8h12M8 1.8c-3 3-3 9 0 12.4M8 1.8c3 3 3 9 0 12.4" fill="none" stroke="#bfe0ff" stroke-width=".8"/>`),
 Camera:sv(`<rect x="1.5" y="4.5" width="9" height="7" fill="#aab" ${K}/><path d="M10.5 7l4-2v6l-4-2z" fill="#889" ${K}/>`),
 Terrain:sv(`<path d="M1 13l4-7 3 4 2-3 5 6z" fill="#5fae57" ${K}/>`),
@@ -55,9 +59,14 @@ let uid=0,sel=null,tool='select',mode='edit',clip=null,activeDoc='vp';
 const MATS={Plastic:[.6,0],SmoothPlastic:[.3,0],Metal:[.3,.8],Neon:[.4,0],Glass:[.1,0],Wood:[.9,0],Concrete:[1,0],Grass:[1,0]};
 const SHAPES=['Block','Ball','Cylinder','Wedge'];
 const SVC=['Workspace','Players','Lighting','MaterialService','ReplicatedFirst','ReplicatedStorage','ServerScriptService','ServerStorage','StarterGui','StarterPack','StarterPlayer','Teams','SoundService','TextChatService'];
-const isPart=n=>n.cls==='Part',isScr=n=>/Script$/.test(n.cls),P=[];
+const isPart=n=>n.cls==='Part',isScr=n=>/Script$/.test(n.cls),isGui=n=>n.cls==='ScreenGui'||n.cls==='Frame'||n.cls==='TextLabel',P=[];
 const def=c=>c==='Part'?{Color:'#a3a2a5',Material:'Plastic',Transparency:0,Reflectance:0,Anchored:false,CanCollide:true,Shape:'Block',Size:[4,1,2],Position:[0,.5,0],Orientation:[0,0,0],Archivable:true}
- :/Script$/.test(c)?{Disabled:false,Archivable:true,Source:c==='ModuleScript'?'local module = {}\n\nreturn module':'print("Hello world!")'}:{Archivable:true};
+ :/Script$/.test(c)?{Disabled:false,Archivable:true,Source:c==='ModuleScript'?'local module = {}\n\nreturn module':'print("Hello world!")'}
+ :c==='ScreenGui'?{Enabled:true,ResetOnSpawn:true,Archivable:true}
+ :c==='Frame'?{BackgroundColor3:'#2f343d',BackgroundTransparency:0,Size:[200,120],Position:[16,16],Visible:true,Archivable:true}
+ :c==='TextLabel'?{Text:'Label',TextColor3:'#ffffff',BackgroundColor3:'#1f242d',BackgroundTransparency:0.2,Size:[160,40],Position:[24,24],Visible:true,Archivable:true}
+ :c==='RemoteEvent'?{Archivable:true}
+ :{Archivable:true};
 function inWS(n){for(;n;n=n.parent)if(n.cls==='Workspace')return true;return false}
 function geo(s){let g;
  if(s==='Ball')g=new T.SphereGeometry(.5,28,18);
@@ -131,7 +140,11 @@ $('#ef').oninput=()=>renderTree();
 const closed={};
 function schema(n){const data=['Data',[['ClassName','ro'],['Name','str'],['Archivable','bool']]];
  if(isPart(n))return[['Appearance',[['Color','color'],['Material','enum',Object.keys(MATS)],['Transparency','num'],['Reflectance','num']]],data,['Part',[['Anchored','bool'],['CanCollide','bool'],['Shape','enum',SHAPES],['Size','vec'],['Position','vec'],['Orientation','vec']]]];
- if(isScr(n))return[data,['Behavior',[['Disabled','bool']]]];return[data]}
+ if(isScr(n))return[data,['Behavior',[['Disabled','bool']]]];
+ if(n.cls==='ScreenGui')return[data,['Gui',[['Enabled','bool'],['ResetOnSpawn','bool']]]];
+ if(n.cls==='Frame')return[['Appearance',[['BackgroundColor3','color'],['BackgroundTransparency','num'],['Visible','bool']]],data,['Gui2D',[['Size','vec2'],['Position','vec2']]]];
+ if(n.cls==='TextLabel')return[['Appearance',[['TextColor3','color'],['BackgroundColor3','color'],['BackgroundTransparency','num'],['Visible','bool']]],data,['Text',[['Text','str']]],['Gui2D',[['Size','vec2'],['Position','vec2']]]];
+ return[data]}
 const getP=(n,k)=>k==='Name'?n.name:k==='ClassName'?n.cls:n.p[k];
 function setP(n,k,v){if(k==='Name'){n.name=v;renderTree()}else{n.p[k]=v;if(k==='Shape'){setShape(n);renderTree()}sync(n)}}
 const vs=a=>a.map(x=>+(+x).toFixed(3)).join(', ');
@@ -146,16 +159,17 @@ function renderProps(force){const box=$('#props');if(!force&&document.activeElem
    else if(t==='bool'){c=E('input');c.type='checkbox';c.checked=!!v;c.onchange=()=>setP(sel,k,c.checked)}
    else if(t==='enum'){c=E('select');o.forEach(x=>{const op=E('option');op.textContent=x;c.append(op)});c.value=v;c.onchange=()=>setP(sel,k,c.value)}
    else if(t==='color'){const w=E('span','sw'),i=E('input');i.type='color';i.value=v;w.style.background=v;w.append(i);const tx=E('span');tx.textContent=hex2rgb(v);i.oninput=()=>{w.style.background=i.value;tx.textContent=hex2rgb(i.value);setP(sel,k,i.value)};pv.append(w,tx);c=null}
-   else{c=E('input');c.type='text';c.value=t==='vec'?vs(v):v;
+   else{c=E('input');c.type='text';c.value=t==='vec'||t==='vec2'?vs(v):v;
     c.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')c.blur()};
     c.onchange=()=>{if(t==='vec'){const a=c.value.split(',').map(parseFloat);if(a.length===3&&a.every(isFinite)){if(k==='Size')a.forEach((x,i)=>a[i]=Math.max(.05,x));setP(sel,k,a)}c.value=vs(sel.p[k])}
+     else if(t==='vec2'){const a=c.value.split(',').map(parseFloat);if(a.length===2&&a.every(isFinite)){if(k==='Size')a.forEach((x,i)=>a[i]=Math.max(1,x));setP(sel,k,a)}c.value=vs(sel.p[k])}
      else if(t==='num'){const x=parseFloat(c.value);if(isFinite(x))setP(sel,k,clamp(x,0,1));c.value=sel.p[k]}else setP(sel,k,c.value)}}
    if(c)pv.append(c);r.append(pn,pv);box.append(r)})})}
 $('#pf').oninput=()=>renderProps(true);
 ['#ef','#pf','#ps'].forEach(s=>$(s).onkeydown=e=>e.stopPropagation());
 
 /* ---------- insert object popup / context menu ---------- */
-const INS=['Part','Model','Folder','Script','LocalScript','ModuleScript','PointLight'];
+const INS=['Part','Model','Folder','ScreenGui','Frame','TextLabel','Script','LocalScript','ModuleScript','RemoteEvent','PointLight'];
 const pop=$('#pop'),ctx=$('#ctx');let popParent=null;
 function openPop(par,x,y){popParent=par;pop.hidden=false;ctx.hidden=true;const w=230,h=300;pop.style.left=clamp(x,4,innerWidth-w-4)+'px';pop.style.top=clamp(y,4,innerHeight-h-4)+'px';$('#ps').value='';listPop();setTimeout(()=>$('#ps').focus(),0)}
 function listPop(){const q=$('#ps').value.toLowerCase(),l=$('#pl');l.innerHTML='';
@@ -167,15 +181,19 @@ function ctxMenu(n,x,y){const it=[['Cut','Ctrl+X',()=>{clipSet(n);delNode(n)},pr
  ctx.hidden=false;pop.hidden=true;ctx.style.left=clamp(x,4,innerWidth-200)+'px';ctx.style.top=clamp(y,4,innerHeight-ctx.offsetHeight-4)+'px'}
 addEventListener('pointerdown',e=>{if(!pop.contains(e.target)&&!e.target.classList.contains('pl'))pop.hidden=true;if(!ctx.contains(e.target))ctx.hidden=true},true);
 
+function findService(cls){return root.find(r=>r.cls===cls)||ws}
 function insert(cls,parent){let par=parent||ws;
  if(cls==='Part'||cls==='Model'||cls==='Folder'){if(isPart(par))par=par.parent;if(!inWS(par))par=ws}
+ else if(cls==='ScreenGui'){if(par.cls!=='StarterGui')par=findService('StarterGui')}
+ else if(cls==='Frame'||cls==='TextLabel'){if(par.cls!=='ScreenGui'&&par.cls!=='Frame'&&par.cls!=='StarterGui')par=findService('StarterGui')}
+ else if(cls==='RemoteEvent'){if(par.cls!=='ReplicatedStorage'&&!par.kids)par=findService('ReplicatedStorage')}
  const props={};
  if(cls==='Part'||arguments[2]){const d=new T.Vector3();cam.getWorldDirection(d);const p=new T.Vector3();
   if(d.y<-.02)p.copy(cam.position).addScaledVector(d,Math.min(-cam.position.y/d.y,60));else p.copy(cam.position).addScaledVector(d,20);
   props.Position=[Math.round(p.x),.5,Math.round(p.z)];Object.assign(props,arguments[2]||{})}
  const n=mk(cls,cls,par,props);par.open=true;sync(n);select(n);log(`Inserted ${cls} into ${par.name}`);return n}
 function clipSet(n){clip=ser(n)}
-function pasteInto(par){if(!clip)return;if(isPart({cls:clip.cls})&&!inWS(par))par=ws;const n=build(clip,par);par.open=true;select(n)}
+function pasteInto(par){if(!clip)return;if(isPart({cls:clip.cls})&&!inWS(par))par=ws;else if(isGui({cls:clip.cls})&&!par.kids)par=findService('StarterGui');else if(clip.cls==='RemoteEvent'&&!par.kids)par=findService('ReplicatedStorage');const n=build(clip,par);par.open=true;select(n)}
 function dupNode(n){if(protectedN(n))return;const c=build(ser(n),n.parent);select(c)}
 function delNode(n){if(protectedN(n))return;const p=n.parent;kill(n);if(sel===n||!sel)select(p)}
 function zoomTo(n){if(!n.m)return;const d=new T.Vector3();cam.getWorldDirection(d);const s=Math.max(...n.p.Size);cam.position.copy(n.m.position).addScaledVector(d,-(Math.min(s,60)*1.8+6))}
@@ -185,7 +203,7 @@ const R=(i,l,a,o)=>({i,l,a,o});
 const TOOLS=[R('select','Select','tool:select'),R('move','Move','tool:move'),R('scale','Scale','tool:scale'),R('rot','Rotate','tool:rot')];
 const RIB={
 FILE:[['Experience',[R('save','Save','save'),R('home','My Experiences','home'),R('new','New','new')]]],
-HOME:[['Clipboard',[R('paste','Paste','paste'),R('copy','Copy','copy'),R('cut','Cut','cut'),R('dup','Duplicate','dup')]],['Tools',TOOLS],['Insert',[R('part','Part','ins:Part'),R('model','Model','ins:Model'),R('Script','Script','ins:Script')]],['Test',[R('play','Play','play'),R('run','Run','run'),R('stop','Stop','stop')]],['File',[R('pub','Publish to Roblox','publish')]]],
+HOME:[['Clipboard',[R('paste','Paste','paste'),R('copy','Copy','copy'),R('cut','Cut','cut'),R('dup','Duplicate','dup')]],['Tools',TOOLS],['Insert',[R('part','Part','ins:Part'),R('model','Model','ins:Model'),R('ScreenGui','ScreenGui','ins:ScreenGui'),R('Frame','Frame','ins:Frame'),R('TextLabel','TextLabel','ins:TextLabel'),R('Script','Script','ins:Script'),R('LocalScript','LocalScript','ins:LocalScript'),R('RemoteEvent','RemoteEvent','ins:RemoteEvent')]],['Test',[R('play','Play','play'),R('run','Run','run'),R('stop','Stop','stop')]],['File',[R('pub','Publish to Roblox','publish')]]],
 MODEL:[['Tools',TOOLS],['Parts',[R('part','Block','shape:Block'),R('ball','Sphere','shape:Ball'),R('wedge','Wedge','shape:Wedge'),R('cyl','Cylinder','shape:Cylinder')]],['Edit',[R('dup','Duplicate','dup'),R('cut','Delete','del')]]],
 AVATAR:[['Rig',[R('dis','Rig Builder','',1),R('dis','Avatar Settings','',1)]]],
 TEST:[['Clients and Servers',[R('play','Play','play'),R('run','Run','run'),R('stop','Stop','stop')]]],
@@ -347,10 +365,15 @@ function editStep(dt){const sp=(keys.ShiftLeft?5:28)*dt,f=(keys.KeyW?1:0)-(keys.
 let last=performance.now();
 (function loop(t){requestAnimationFrame(loop);const dt=Math.min((t-last)/1000,.05);last=t;if(document.body.classList.contains('start'))return;if(activeDoc==='vp'||mode==='play'){if(mode==='play'&&pl)playStep(dt);else editStep(dt);ren.render(scene,cam)}})(last);
 
-/* ---------- Roblox publishing ---------- */
+/* ---------- Roblox direct Open Cloud publishing ---------- */
 const newProjectKey=()=>crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random().toString(36).slice(2)}`;
 let currentProject={id:null,localKey:newProjectKey(),name:'Baseplate'},saving=false;
 const LOCAL_PROJECTS_KEY='neri-studio.projects.v1';
+function isValidRobloxOpenCloudKey(key){
+ if(typeof key!=='string')return false;
+ const t=key.trim();
+ return t.length>=16&&t.length<=1024&&!/\s/.test(t);
+}
 function readLocalProjects(){
  const raw=localStorage.getItem(LOCAL_PROJECTS_KEY);
  if(!raw)return [];
@@ -375,12 +398,8 @@ function moveProjectPlaceId(from,to){
  try{
   const placeId=localStorage.getItem(from);
   if(placeId!==null){if(localStorage.getItem(to)===null)localStorage.setItem(to,placeId);localStorage.removeItem(from)}
- }catch(e){log('Could not move saved publishing details to the cloud project.','w')}
+ }catch(e){log('Could not move saved publishing details to the project.','w')}
 }
-async function api(url,options={}){
- const r=await fetch(url,{cache:'no-store',...options}),body=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error(body.error||`Request failed (${r.status})`);
- return body}
 function dlg(title,html,btns){$('#pubh').textContent=title;$('#pubb').innerHTML=html;const b=$('#pubbtn');b.innerHTML='';btns.forEach(([l,f,pri])=>{const x=E('button',pri?'pri':'');x.textContent=l;x.onclick=f;b.append(x)});$('#pub').hidden=false}
 const closeDlg=()=>$('#pub').hidden=true;
 function exportProject(){const n=currentProject.name||'Baseplate',a=E('a');
@@ -457,40 +476,58 @@ function selectPublishPlace(){
  if(!/^\d+$/.test(placeId)){if(placeId)$('#publish-status').textContent='Place ID must contain digits only.';return}
  try{
   const saved=localStorage.getItem(placePublishKey(placeId));
-  if(saved){$('#publish-key').value=saved;$('#forget-publish-key').disabled=false;$('#publish-status').textContent='Saved API key for this Place ID on this device.'}
-  else $('#publish-status').textContent='Enter an API key to remember it for this Place ID.'
+  if(saved&&isValidRobloxOpenCloudKey(saved)){$('#publish-key').value=saved;$('#forget-publish-key').disabled=false;$('#publish-status').textContent='Saved Roblox Open Cloud API key loaded for this Place ID.'}
+  else{$('#publish-status').textContent='Enter a valid Roblox Open Cloud API key for this Place ID.'}
  }catch(e){$('#publish-status').textContent='Browser storage is unavailable; the API key cannot be remembered.'}
 }
-function publishForm(){return `<p>Use an Open Cloud API key with <code>universe:publish</code> access and the target Place ID. After a successful upload, this browser remembers the key for that Place ID and this editor experience. It is not synced to your account. Browser storage is not encrypted; use only a device and browser profile you trust.</p><button id="api-help-toggle" class="api-help-toggle" type="button" aria-expanded="false">How can I make an API key?</button><section id="api-help" hidden><video id="api-help-video" controls playsinline preload="none"><source src="tutvideo.mp4" type="video/mp4">Your browser does not support MP4 video.</video><p id="api-help-note" class="api-help-note">Tutorial video: tutvideo.mp4</p></section><label class="export-name">Place ID<input id="place-id" inputmode="numeric" autocomplete="off"></label><label class="export-name">Open Cloud API key<input id="publish-key" type="password" autocomplete="new-password"></label><button id="forget-publish-key" type="button" disabled>Forget saved key</button><small><a href="https://create.roblox.com/dashboard/credentials" target="_blank" rel="noopener">Manage API keys</a></small><div id="publish-status" role="status"></div>`}
+function publishForm(){return `<p>Enter your target Roblox Place ID and a valid <strong>Roblox Open Cloud API key</strong> (<code>apis.roblox.com</code>) with <code>universe:publish</code> access. Keys from other platforms are rejected.</p><button id="api-help-toggle" class="api-help-toggle" type="button" aria-expanded="false">How can I make an API key?</button><section id="api-help" hidden><video id="api-help-video" controls playsinline preload="none"><source src="tutvideo.mp4" type="video/mp4">Your browser does not support MP4 video.</video><p id="api-help-note" class="api-help-note">Tutorial video: tutvideo.mp4</p></section><label class="export-name">Place ID<input id="place-id" inputmode="numeric" autocomplete="off"></label><label class="export-name">Roblox Open Cloud API key<input id="publish-key" type="password" autocomplete="new-password"></label><button id="forget-publish-key" type="button" disabled>Forget saved key</button><small><a href="https://create.roblox.com/dashboard/credentials" target="_blank" rel="noopener">Manage Roblox Open Cloud API keys</a></small><div id="publish-status" role="status"></div>`}
+function buildPlacePayloadXml(proj){
+ const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ const inst=n=>`<Item class="${esc(n.cls)}"><Properties><string name="Name">${esc(n.name)}</string>${n.p&&typeof n.p.Source==='string'?`<ProtectedString name="Source"><![CDATA[${n.p.Source.replace(/]]>/g,']]]]><![CDATA[>')}]]></ProtectedString>`:''}</Properties>${Array.isArray(n.kids)?n.kids.map(inst).join(''):''}</Item>`;
+ return `<?xml version="1.0" encoding="utf-8"?><roblox version="4">${(proj.roots||[]).map(inst).join('')}</roblox>`;
+}
 async function publishProject(){
  const placeId=$('#place-id').value.trim(),status=$('#publish-status');let key=$('#publish-key').value.trim();
- if(!/^\d+$/.test(placeId)||!key){status.textContent='Enter a numeric Place ID and an API key.';return}
+ if(!/^\d+$/.test(placeId)){status.textContent='Enter a valid numeric Roblox Place ID.';return}
+ if(!isValidRobloxOpenCloudKey(key)){status.textContent='Enter a valid Roblox Open Cloud API key (no spaces or line breaks).';return}
  const button=$('#pubbtn button.pri');if(button)button.disabled=true;
- $('#publish-key').value='';
- status.textContent='Uploading place…';
+ status.textContent='Publishing directly to Roblox Open Cloud…';
  try{
-  const result=await api('/api/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({placeId,apiKey:key,project:projectData()})});
+  const xml=buildPlacePayloadXml(projectData());
+  const form=new FormData();
+  form.append('request',new Blob([JSON.stringify({assetType:'Place',published:true})],{type:'application/json'}));
+  form.append('fileContent',new Blob([xml],{type:'application/octet-stream'}),'experience.rbxlx');
+  const response=await fetch(`https://apis.roblox.com/assets/v1/assets/${placeId}`,{method:'PATCH',headers:{'x-api-key':key},body:form});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok){
+   if(response.status===401||response.status===403)throw new Error(`Roblox rejected the API key (${response.status}). Confirm it is a valid Roblox Open Cloud key with universe:publish access for Place ${placeId}.`);
+   throw new Error(result.message||`Roblox upload failed (HTTP ${response.status}).`);
+  }
   let rememberWarning='';
   try{
    localStorage.setItem(placePublishKey(placeId),key);
    localStorage.setItem(projectPublishKey(),placeId);
    $('#forget-publish-key').disabled=false
-  }catch(e){rememberWarning=' The upload was accepted, but this browser could not remember the key.'}
-  status.textContent=(result.message||'Roblox accepted the place upload.')+rememberWarning;
-  if(result.operationId){
+  }catch(e){rememberWarning=' Uploaded, but this browser could not save the key.'}
+  const opId=typeof result.path==='string'?result.path.split('/').pop():result.operationId;
+  status.textContent=(opId?'Roblox accepted the place and is processing it…':'Roblox accepted the place upload.')+rememberWarning;
+  if(opId){
    for(let i=0;i<20;i++){
     await new Promise(resolve=>setTimeout(resolve,1500));
-    const state=await api('/api/publish-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operationId:result.operationId,apiKey:key})});
-    if(state.done){status.textContent=(state.error?`Publish failed: ${state.error}`:'Roblox finished processing the place.')+rememberWarning;break}
+    const stRes=await fetch(`https://apis.roblox.com/assets/v1/operations/${encodeURIComponent(opId)}`,{headers:{'x-api-key':key}});
+    const st=await stRes.json().catch(()=>({}));
+    if(stRes.ok&&st.done){
+     status.textContent=(st.error?'Roblox finished with a processing error.':'Roblox finished publishing the place.')+rememberWarning;
+     break;
+    }
    }
   }
- }catch(e){status.textContent=e.message}
+ }catch(e){
+  status.textContent=e.name==='TypeError'?'Direct browser request failed (CORS or network error on apis.roblox.com). You can export the project file below.':e.message;
+ }
  finally{key='';if(button)button.disabled=false}
 }
 function openPublish(){
- if(location.protocol==='file:'||location.hostname.endsWith('.github.io')){
-  return dlg('Publishing needs the Node app','The API-key flow does not need Roblox sign-in, but publishing must go through the Node server. Run npm start and open http://localhost:3000, or deploy this repository to Render and use its service URL. Your experience can still be exported here.',[['Export project',exportProject,1],['Close',closeDlg]])
- }
  dlg('Publish to Roblox',publishForm(),[['Publish',publishProject,1],['Export project',exportProject],['Close',closeDlg]]);
  $('#api-help-toggle').onclick=()=>{
   const section=$('#api-help'),expanded=section.hidden;
@@ -514,3 +551,6 @@ addEventListener('pointerdown',()=>{if(isTouch&&!document.fullscreenElement)lock
 /* ---------- init ---------- */
 drawRibbon();drawDocs();renderTree();select(ws.kids[3]);resize();log('Baseplate template loaded.');loadProjects();
 })();
+```[span_2](start_span)[span_2](end_span)[span_3](start_span)[span_3](end_span)[span_4](start_span)[span_4](end_span)
+
+                                                   
