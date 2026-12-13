@@ -256,6 +256,7 @@ const up=e=>{if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);if(drag){
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();if(mode==='play')cd=clamp(cd+e.deltaY*.02,4,60);else cam.translateZ(e.deltaY*.04)},{passive:false});
 addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!$('#settings').hidden){$('#settings').hidden=true;return}
  if(e.key==='Escape'&&mode==='play'){const x=$('#esc');x.hidden=!x.hidden;return}
  if(e.target.matches('input,textarea,select'))return;
  keys[e.code]=true;
@@ -267,6 +268,39 @@ addEventListener('keydown',e=>{
  else if(!c){const m={'1':'select','2':'move','3':'scale','4':'rot'}[e.key];if(m){tool=m;buildH();markRibbon()}}});
 addEventListener('keyup',e=>keys[e.code]=false);
 $('#e-sens').oninput=e=>sens=+e.target.value;
+const voiceToggle=$('#voice-enabled'),voiceInput=$('#voice-input'),voiceStatus=$('#voice-status');
+let voiceStream=null;
+function stopVoiceCapture(){if(voiceStream){voiceStream.getTracks().forEach(t=>t.stop());voiceStream=null}}
+addEventListener('pagehide',stopVoiceCapture);
+async function refreshVoiceInputs(){
+ const selected=voiceInput.value;
+ voiceInput.innerHTML='';
+ const fallback=E('option');fallback.value='';fallback.textContent='Default microphone';voiceInput.append(fallback);
+ if(!navigator.mediaDevices?.enumerateDevices){voiceInput.disabled=true;voiceStatus.textContent='Microphone settings require a secure page (HTTPS or localhost).';return}
+ voiceInput.disabled=false;
+ try{
+  const devices=await navigator.mediaDevices.enumerateDevices();
+  devices.filter(d=>d.kind==='audioinput').forEach((d,i)=>{const o=E('option');o.value=d.deviceId;o.textContent=d.label||`Microphone ${i+1}`;voiceInput.append(o)});
+  voiceInput.value=[...voiceInput.options].some(o=>o.value===selected)?selected:'';
+ }catch(error){voiceStatus.textContent=`Could not list microphone devices: ${error.message}`}
+}
+async function enableVoiceCapture(){
+ if(!navigator.mediaDevices?.getUserMedia){voiceToggle.checked=false;voiceStatus.textContent='Microphone access requires a secure page (HTTPS or localhost).';return}
+ try{
+  const id=voiceInput.value;
+  voiceStream=await navigator.mediaDevices.getUserMedia({audio:id?{deviceId:{exact:id}}:true});
+  await refreshVoiceInputs();
+  voiceStatus.textContent='Microphone permission is enabled on this device. Voice chat is not connected in this preview.';
+ }catch(error){
+  stopVoiceCapture();voiceToggle.checked=false;
+  voiceStatus.textContent=error.name==='NotAllowedError'?'Microphone permission was denied. Allow microphone access in your browser settings.':`Could not enable the microphone: ${error.message}`;
+ }
+}
+voiceToggle.onchange=()=>{if(voiceToggle.checked)enableVoiceCapture();else{stopVoiceCapture();voiceStatus.textContent='Microphone access is off.'}};
+voiceInput.onchange=()=>{if(voiceToggle.checked){stopVoiceCapture();enableVoiceCapture()}};
+$$('[data-settings-open]').forEach(b=>b.onclick=()=>{$('#settings').hidden=false;refreshVoiceInputs()});
+$('#settings-close').onclick=()=>$('#settings').hidden=true;
+$('#settings').addEventListener('pointerdown',e=>{if(e.target.id==='settings')$('#settings').hidden=true});
 
 /* ---------- play / run ---------- */
 let pl=null,pv=0,cyaw=0,cp=.35,cd=14,jx=0,jy=0,jumpQ=false;
@@ -276,7 +310,7 @@ function spawn(){pl.position.set(0,6,0);pv=0}
 function startMode(m){if(mode!=='edit')return;mode=m;document.body.className=m==='play'?'play'+(isTouch?' touch':''):'run';clearH();P.forEach(x=>x.userData.n.ol.visible=false);
  if(m==='play'){showDoc('vp');pl=mkChar();spawn();cyaw=yaw;$('#msgs').innerHTML=''}
  log(m==='play'?'Play Solo: starting':'Run: starting');markRibbon()}
-function stopMode(){if(mode==='edit')return;if(pl){scene.remove(pl);pl=null}mode='edit';document.body.className=isTouch?'touch':'';$('#esc').hidden=true;select(sel);log('Stopped');markRibbon()}
+function stopMode(){if(mode==='edit')return;if(pl){scene.remove(pl);pl=null}stopVoiceCapture();voiceToggle.checked=false;voiceStatus.textContent='Microphone access is off.';mode='edit';document.body.className=isTouch?'touch':'';$('#esc').hidden=true;$('#settings').hidden=true;select(sel);log('Stopped');markRibbon()}
 $('#e-res').onclick=()=>$('#esc').hidden=true;$('#e-rst').onclick=()=>{spawn();$('#esc').hidden=true};$('#e-lv').onclick=stopMode;
 $('#chatin').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){const v=e.target.value.trim();if(v){const d=E('div');d.textContent='[Player1]: '+v;$('#msgs').append(d);$('#msgs').scrollTop=1e9}e.target.value='';e.target.blur();cv.focus()}if(e.key==='Escape')e.target.blur()};
 const isTouch=matchMedia('(pointer:coarse)').matches;if(isTouch)document.body.classList.add('touch');
@@ -302,16 +336,30 @@ let last=performance.now();
 
 /* ---------- Roblox sign-in + publish ---------- */
 let me={configured:false,signedIn:false,reachable:false};
-async function loadMe(){try{const r=await fetch('/auth/me',{cache:'no-store'});me=Object.assign({reachable:true},await r.json())}catch(e){me={configured:false,signedIn:false,reachable:false}}
- const im=$('#uimg');$('#uname').textContent=me.signedIn?me.name:'Sign in';im.hidden=!(me.signedIn&&me.picture);if(me.signedIn&&me.picture)im.src=me.picture}
+function updateUser(){const im=$('#uimg');$('#uname').textContent=me.signedIn?me.name:'Sign in';im.hidden=!(me.signedIn&&me.picture);if(me.signedIn&&me.picture)im.src=me.picture}
+async function loadMe(){
+ if(location.protocol==='file:'){me={configured:false,signedIn:false,reachable:false};updateUser();return}
+ try{const r=await fetch('/auth/me',{cache:'no-store'});if(!r.ok)throw new Error(`OAuth status returned ${r.status}`);me=Object.assign({reachable:true},await r.json())}
+ catch(e){me={configured:false,signedIn:false,reachable:false}}
+ updateUser()}
 function dlg(title,html,btns){$('#pubh').textContent=title;$('#pubb').innerHTML=html;const b=$('#pubbtn');b.innerHTML='';btns.forEach(([l,f,pri])=>{const x=E('button',pri?'pri':'');x.textContent=l;x.onclick=f;b.append(x)});$('#pub').hidden=false}
 const closeDlg=()=>$('#pub').hidden=true;
+const projectNameField='<label>Project name<input id="gname" type="text" value="Baseplate"></label>';
+function exportProject(){const n=($('#gname')?.value||'Baseplate').trim()||'Baseplate',a=E('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({name:n,owner:me.signedIn?me.sub:null,workspace:ser(ws)})],{type:'application/json'}));
+ a.download=n.replace(/[^\w-]+/g,'_')+'.studio.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ log(`Exported project file "${n}"`);closeDlg()}
 async function openPublish(){await loadMe();
- if(!me.reachable)return dlg('Publish to Roblox','Sign-in needs the Studio server (server.js) and an internet connection. Open the app from the server address, not from a local file.',[['Close',closeDlg]]);
- if(!me.configured)return dlg('Publish to Roblox','Sign-in is not set up on this server yet. Set ROBLOX_CLIENT_ID, ROBLOX_CLIENT_SECRET and REDIRECT_URI, then restart.',[['Close',closeDlg]]);
- if(!me.signedIn)return dlg('Sign in to publish','You need to sign in with your Roblox account first. You will be sent to Roblox\'s own page (authorize.roblox.com) to continue.',[['Sign in with Roblox',()=>location.href='/auth/login',1],['Cancel',closeDlg]]);
- const nm=E('span');nm.textContent=me.name;dlg('Publish to Roblox',`Signed in as <b id="pn1"></b> (@<span id="pn2"></span>)<br>Game name<input id="gname" type="text" value="Baseplate">`,[['Save project file',()=>{const n=($('#gname').value||'Game').trim();const a=E('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({name:n,owner:me.sub,workspace:ser(ws)})],{type:'application/json'}));a.download=n.replace(/[^\w-]+/g,'_')+'.studio.json';a.click();log('Saved project file for "'+n+'"');closeDlg()},1],['Sign out',()=>location.href='/auth/logout'],['Close',closeDlg]]);
- $('#pn1').textContent=me.name;$('#pn2').textContent=me.username;$('#gname').onkeydown=e=>e.stopPropagation()}
+ if(!me.reachable){
+  const reason=location.protocol==='file:'
+   ?'You opened index.html directly. Roblox sign-in needs the Node server: run npm start in the project folder, then open http://localhost:3000.'
+   :'This site has no Roblox OAuth server configured. Deploy server.js with the Roblox OAuth environment variables, or run npm start and open http://localhost:3000.';
+  return dlg('Roblox sign-in unavailable',`${reason}<br><br>This editor can export its current project while offline.${projectNameField}`,[['Export project',exportProject,1],['Close',closeDlg]]);
+ }
+ if(!me.configured)return dlg('Roblox sign-in unavailable',`The server is running, but OAuth is not configured. Set ROBLOX_CLIENT_ID, ROBLOX_CLIENT_SECRET and REDIRECT_URI on the server, then restart it.<br><br>You can still export the current project.${projectNameField}`,[['Export project',exportProject,1],['Close',closeDlg]]);
+ if(!me.signedIn)return dlg('Sign in with Roblox','Continue to Roblox to sign in. This grants account identity only; it does not publish an experience.',[['Sign in with Roblox',()=>location.href='/auth/login',1],['Export project',exportProject],['Cancel',closeDlg]]);
+ dlg('Publish to Roblox',`Signed in as <b id="pn1"></b> (@<span id="pn2"></span>).<br><br>This editor currently exports a .studio.json project; it does not upload a Roblox experience.${projectNameField}`,[['Export project',exportProject,1],['Sign out',()=>location.href='/auth/logout'],['Close',closeDlg]]);
+ $('#pn1').textContent=me.name;$('#pn2').textContent=me.username}
 $('#user').onclick=openPublish;$('#pub').addEventListener('pointerdown',e=>{if(e.target.id==='pub')closeDlg()});loadMe();
 /* ---------- landscape lock (works where the WebView/browser allows it) ---------- */
 const lockLand=async()=>{try{if(isTouch&&!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen()}catch(e){}
