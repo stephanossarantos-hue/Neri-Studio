@@ -26,7 +26,7 @@ body.start #menubar,body.start #ribbon,body.start #main{display:none}
 .project-row button{height:22px;padding:0 8px;background:#333;border:1px solid #555;border-radius:2px}
 .project-row button:hover{background:#444;border-color:#0d99ff}
 .project-row .delete-project{color:#e5a0a0}
-.start-footer{padding:10px 12px;color:#777;font-size:11px}
+.start-footer{padding:10px 12px;color:var(--dm);font-size:11px}
 /* menubar */
 #menubar{height:24px;background:var(--m);display:flex;align-items:flex-end;border-bottom:1px solid var(--ln);flex:none;padding-top:2px}
 #tabs{display:flex}
@@ -181,7 +181,7 @@ body.play #doctabs .dt:not(:first-child){display:none}
 #pubb p{margin-bottom:8px}
 #pubb code{color:#ddd;background:#222;padding:1px 3px}
 #pubb a{color:#8ec7ff}
-.api-help-toggle{height:24px;padding:0 8px;margin:2px 0 4px;background:#333;border:1px solid #555;border-radius:2px;color:#ddd;cursor:pointer}
+.api-help-toggle{display:inline-flex;align-items:center;height:24px;padding:0 8px;margin:2px 0 6px;background:#333;border:1px solid #555;border-radius:2px;color:#ddd;cursor:pointer}
 .api-help-toggle:hover{background:#444;border-color:#0d99ff}
 #api-help{margin:4px 0 8px;padding:6px;background:#222;border:1px solid #444}
 #api-help[hidden]{display:none}
@@ -203,3 +203,6 @@ body.play #doctabs .dt:not(:first-child){display:none}
 .settings-row select{width:58%;height:22px;padding:0 4px;background:var(--in);border:1px solid #444}
 .settings-note{padding:6px 12px 2px;color:#aaa;line-height:1.4}
 @media (max-width:820px){#user{margin-left:auto}#mtog{margin-left:0}}
+```[span_1](start_span)[span_1](end_span)
+
+Which file would you like to check next?
