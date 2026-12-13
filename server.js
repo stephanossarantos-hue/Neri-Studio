@@ -5,7 +5,7 @@ const http=require('http'),fs=require('fs'),path=require('path'),crypto=require(
 const {ROBLOX_CLIENT_ID:CID,ROBLOX_CLIENT_SECRET:SECRET,REDIRECT_URI:REDIR,PORT=3000}=process.env;
 const configured=!!(CID&&SECRET&&REDIR),b64=b=>b.toString('base64url');
 const pending=new Map(),sessions=new Map(),ROOT=__dirname;
-const OK=new Set(['index.html','manifest.json']),DIRS=['css','js','vendor'];
+const OK=new Set(['index.html','manifest.json','studio.css','studio.js','three.min.js']),DIRS=['css','js','vendor'];
 const MIME={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json'};
 const cookie=r=>Object.fromEntries((r.headers.cookie||'').split(';').map(c=>c.trim().split('=')).filter(a=>a[0]));
 const send=(res,code,body,type='text/plain',h={})=>{res.writeHead(code,{'Content-Type':type,...h});res.end(body)};
