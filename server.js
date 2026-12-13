@@ -8,8 +8,8 @@ const configured=!!(CID&&SECRET&&REDIR),b64=b=>b.toString('base64url');
 const pending=new Map(),sessions=new Map(),ROOT=__dirname;
 const serviceClasses=new Set(['Workspace','Players','Lighting','MaterialService','ReplicatedFirst','ReplicatedStorage','ServerScriptService','ServerStorage','StarterGui','StarterPack','StarterPlayer','Teams','SoundService','TextChatService']);
 const childClasses=new Set(['Part','Model','Folder','Script','LocalScript','ModuleScript','PointLight','Camera','Terrain']);
-const OK=new Set(['index.html','manifest.json','studio.css','studio.js','three.min.js']),DIRS=['css','js','vendor'];
-const MIME={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json'};
+const OK=new Set(['index.html','manifest.json','studio.css','studio.js','three.min.js','tutvideo.mp4']),DIRS=['css','js','vendor'];
+const MIME={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.mp4':'video/mp4'};
 const cookie=r=>Object.fromEntries((r.headers.cookie||'').split(';').map(c=>c.trim().split('=')).filter(a=>a[0]));
 const send=(res,code,body,type='text/plain',h={})=>{res.writeHead(code,{'Content-Type':type,...h});res.end(body)};
 const json=(res,o,code=200)=>send(res,code,JSON.stringify(o),'application/json',{'Cache-Control':'no-store'});
@@ -83,7 +83,28 @@ http.createServer(async(req,res)=>{
  // static files (allow-listed only)
  const rel=p==='/'?'index.html':p.slice(1),top=rel.split('/')[0];
  if(!(OK.has(rel)||DIRS.includes(top))||rel.includes('..'))return send(res,404,'Not found');
- const f=path.join(ROOT,rel);fs.readFile(f,(e,d)=>e?send(res,404,'Not found'):send(res,200,d,MIME[path.extname(f)]||'application/octet-stream'));
+ const f=path.join(ROOT,rel),type=MIME[path.extname(f)]||'application/octet-stream';
+ if(rel==='tutvideo.mp4'){
+  fs.stat(f,(e,stat)=>{
+   if(e||!stat.isFile())return send(res,404,'Not found');
+   const range=req.headers.range;
+   if(!range){
+    res.writeHead(200,{'Content-Type':type,'Content-Length':stat.size,'Accept-Ranges':'bytes'});
+    return req.method==='HEAD'?res.end():fs.createReadStream(f).pipe(res)
+   }
+   const match=/^bytes=(\d*)-(\d*)$/.exec(range);
+   if(!match||(!match[1]&&!match[2]))return send(res,416,'Invalid range',type,{'Content-Range':`bytes */${stat.size}`,'Accept-Ranges':'bytes'});
+   let start,end;
+   if(match[1]){start=Number(match[1]);end=match[2]?Number(match[2]):stat.size-1}
+   else{const suffix=Number(match[2]);start=Math.max(0,stat.size-suffix);end=stat.size-1}
+   if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>=stat.size||end<start)return send(res,416,'Invalid range',type,{'Content-Range':`bytes */${stat.size}`,'Accept-Ranges':'bytes'});
+   end=Math.min(end,stat.size-1);
+   res.writeHead(206,{'Content-Type':type,'Content-Length':end-start+1,'Content-Range':`bytes ${start}-${end}/${stat.size}`,'Accept-Ranges':'bytes'});
+   return req.method==='HEAD'?res.end():fs.createReadStream(f,{start,end}).pipe(res)
+  });
+  return
+ }
+ fs.readFile(f,(e,d)=>e?send(res,404,'Not found'):send(res,200,d,type));
  }catch(e){
   if(res.headersSent)return;
   if(e.status)return fail(res,e.status,e.message);

@@ -469,7 +469,7 @@ function selectPublishPlace(){
   else $('#publish-status').textContent='Enter an API key to remember it for this Place ID.'
  }catch(e){$('#publish-status').textContent='Browser storage is unavailable; the API key cannot be remembered.'}
 }
-function publishForm(){return `<p>Use an Open Cloud API key with <code>universe:publish</code> access and the target Place ID. After a successful upload, this browser remembers the key for that Place ID and this editor experience. It is not synced to your account. Browser storage is not encrypted; use only a device and browser profile you trust.</p><label class="export-name">Place ID<input id="place-id" inputmode="numeric" autocomplete="off"></label><label class="export-name">Open Cloud API key<input id="publish-key" type="password" autocomplete="new-password"></label><button id="forget-publish-key" type="button" disabled>Forget saved key</button><small><a href="https://create.roblox.com/dashboard/credentials" target="_blank" rel="noopener">Manage API keys</a></small><div id="publish-status" role="status"></div>`}
+function publishForm(){return `<p>Use an Open Cloud API key with <code>universe:publish</code> access and the target Place ID. After a successful upload, this browser remembers the key for that Place ID and this editor experience. It is not synced to your account. Browser storage is not encrypted; use only a device and browser profile you trust.</p><button id="api-help-toggle" class="api-help-toggle" type="button" aria-expanded="false">How can I make an API key?</button><section id="api-help" hidden><video id="api-help-video" controls playsinline preload="none"><source src="tutvideo.mp4" type="video/mp4">Your browser does not support MP4 video.</video><p id="api-help-note" class="api-help-note">Tutorial video: tutvideo.mp4</p></section><label class="export-name">Place ID<input id="place-id" inputmode="numeric" autocomplete="off"></label><label class="export-name">Open Cloud API key<input id="publish-key" type="password" autocomplete="new-password"></label><button id="forget-publish-key" type="button" disabled>Forget saved key</button><small><a href="https://create.roblox.com/dashboard/credentials" target="_blank" rel="noopener">Manage API keys</a></small><div id="publish-status" role="status"></div>`}
 async function publishProject(){
  const placeId=$('#place-id').value.trim(),status=$('#publish-status');let key=$('#publish-key').value.trim();
  if(!/^\d+$/.test(placeId)||!key){status.textContent='Enter a numeric Place ID and an API key.';return}
@@ -510,6 +510,13 @@ async function openPublish(){await loadMe();
  if(!me.configured)return dlg('Roblox sign-in unavailable',`The server is running, but OAuth is not configured. Set ROBLOX_CLIENT_ID, ROBLOX_CLIENT_SECRET and REDIRECT_URI on the server, then restart it.<br><br>You can still export the current project.<br><br>${projectNameField}`,[['Export project',exportProject,1],['Close',closeDlg]]);
  if(!me.signedIn)return dlg('Sign in with Roblox','Continue to Roblox, then provide your own Open Cloud API key when publishing. Sign-in alone does not grant publishing access.',[['Sign in with Roblox',()=>location.href='/auth/login',1],['Export project',exportProject],['Cancel',closeDlg]]);
  dlg('Publish to Roblox',`Signed in as <b>${me.name.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</b>.<br><br>${publishForm()}`,[['Publish',publishProject,1],['Export project',exportProject],['Close',closeDlg]]);
+ $('#api-help-toggle').onclick=()=>{
+  const section=$('#api-help'),expanded=section.hidden;
+  section.hidden=!expanded;$('#api-help-toggle').setAttribute('aria-expanded',String(expanded));
+  const video=$('#api-help-video');
+  video.onerror=()=>$('#api-help-note').textContent='Video not found. Add tutvideo.mp4 to the repository root and redeploy.';
+  if(expanded)video.load();else video.pause()
+ };
  selectedPublishPlace='';
  $('#place-id').oninput=selectPublishPlace;
  try{$('#place-id').value=getProjectPlaceId();selectPublishPlace()}

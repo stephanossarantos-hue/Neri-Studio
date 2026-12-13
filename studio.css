@@ -182,6 +182,12 @@ body.play #doctabs .dt:not(:first-child){display:none}
 #pubb p{margin-bottom:8px}
 #pubb code{color:#ddd;background:#222;padding:1px 3px}
 #pubb a{color:#8ec7ff}
+.api-help-toggle{height:24px;padding:0 8px;margin:2px 0 4px;background:#333;border:1px solid #555;border-radius:2px;color:#ddd;cursor:pointer}
+.api-help-toggle:hover{background:#444;border-color:#0d99ff}
+#api-help{margin:4px 0 8px;padding:6px;background:#222;border:1px solid #444}
+#api-help[hidden]{display:none}
+#api-help-video{display:block;width:100%;max-height:min(45vh,280px);background:#000}
+.api-help-note{padding-top:4px;color:#999;font-size:11px}
 #publish-status{min-height:16px;margin-top:8px;color:#bbb}
 #pub .dlg button.pri{background:#0b5ba5;border-color:#0d99ff}
 #settings{position:fixed;inset:0;z-index:80;background:#0008;display:flex;align-items:center;justify-content:center}

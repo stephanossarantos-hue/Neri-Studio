@@ -26,6 +26,14 @@ repository, then:
    `REDIRECT_URI` must exactly match the callback URL. Redeploy.
 3. Open the Render service URL, not the GitHub Pages URL.
 
+## Add the API-key tutorial video
+
+Put the MP4 file at the repository root with the exact name `tutvideo.mp4`, then
+commit and push it. The Publish dialog's **How can I make an API key?** button plays
+that video inline. GitHub's upload limit mentioned in the error is 32 MB; compress
+or shorten the clip to below that size before adding it. The Node server supports
+video byte-range requests so playback can seek.
+
 ## Publish a place
 
 Roblox OAuth identifies the user but does not grant publishing access. Each creator
