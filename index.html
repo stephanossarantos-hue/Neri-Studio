@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Roblox Studio</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1f1f1f">
+<link rel="stylesheet" href="css/studio.css"></head>
+<body class="edit">
+<div id="menubar"><div id="tabs"></div><div id="user"><img id="uimg" alt="" hidden><span id="uname">Sign in</span></div><div id="mtog"><button data-t="right">Explorer</button><button data-t="out">Output</button></div></div>
+<div id="ribbon"></div>
+<div id="main">
+ <div id="center">
+  <div id="doctabs"></div>
+  <div id="docs">
+   <div id="vp"><canvas id="c"></canvas>
+    <div id="chat"><div id="msgs"></div><input id="chatin" placeholder="To chat click here or press / key" maxlength="200"></div>
+    <div id="joy"><div id="knob"></div></div><button id="jump">Jump</button>
+   </div>
+   <div id="ed"><div id="gut"></div><div id="cw"><pre id="hl"></pre><textarea id="ta" spellcheck="false" wrap="off"></textarea></div></div>
+  </div>
+  <div id="out"><div class="ph">Output</div><div id="log"></div></div>
+ </div>
+ <div id="right">
+  <div id="exp"><div class="ph">Explorer</div><input id="ef" placeholder="Filter workspace (Ctrl+Shift+X)"><div id="tree"></div></div>
+  <div id="prp"><div class="ph"><span id="pt">Properties</span></div><input id="pf" placeholder="Filter properties (Ctrl+Shift+P)"><div id="props"></div></div>
+ </div>
+</div>
+<div id="rot" hidden><div>Tap to play in landscape<br><small>If it does not rotate, turn your phone sideways</small></div></div>
+<div id="pub" hidden><div class="dlg"><div class="dh" id="pubh"></div><div id="pubb"></div><div id="pubbtn"></div></div></div>
+<div id="pop" hidden><input id="ps" placeholder="Search"><div id="pl"></div></div>
+<div id="ctx" hidden></div>
+<div id="esc" hidden><div class="dlg"><div class="dh">Menu</div>
+ <button id="e-res">Resume</button><button id="e-rst">Reset Character</button>
+ <label class="er">Camera Sensitivity <input id="e-sens" type="range" min="2" max="10" value="5"></label>
+ <button id="e-lv">Leave</button></div></div>
+<script src="vendor/three.min.js"></script>
+<script src="js/studio.js"></script>
+</body></html>
