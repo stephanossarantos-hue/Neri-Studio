@@ -42,9 +42,12 @@ Supabase's free tier, then:
 Roblox OAuth identifies the user but does not grant publishing access. Each creator
 must create an Open Cloud API key in the Roblox Creator Dashboard with
 `universe:publish` permission for their own experience, and use that experience's
-Place ID. The editor asks for the Place ID and key only when publishing; the key is
-sent over HTTPS to the server for that request and is not stored in the database or
-browser storage. Never share an API key with another user.
+Place ID. After Roblox accepts the first upload, the editor remembers the Place ID
+and key for that editor experience in that browser. Keys are stored per Place ID in
+that device's local browser storage, are not synced or sent to Supabase, and are sent
+over HTTPS to the server only for publishing. Browser storage is not encrypted, so
+use only a device and browser profile you trust. Use **Forget saved key** to remove
+a key, and never share an API key with another user.
 
 Publishing updates an existing place; create the experience/place in the Creator
 Dashboard first. The current `.rbxlx` exporter supports the editor's services,

@@ -349,7 +349,21 @@ let last=performance.now();
 
 /* ---------- Roblox sign-in + publish ---------- */
 let me={configured:false,signedIn:false,reachable:false};
-let currentProject={id:null,name:'Baseplate'},saving=false;
+const newProjectKey=()=>crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random().toString(36).slice(2)}`;
+let currentProject={id:null,localKey:newProjectKey(),name:'Baseplate'},saving=false;
+const projectPublishKey=(id=currentProject.id,localKey=currentProject.localKey)=>`neri-studio.publish-project.${id||localKey}`;
+const placePublishKey=placeId=>`neri-studio.publish-place.${placeId}`;
+function getProjectPlaceId(){
+ const placeId=localStorage.getItem(projectPublishKey());
+ if(placeId&&!/^\d+$/.test(placeId))throw new Error('Saved Place ID is invalid. Enter the Place ID again.');
+ return placeId||''
+}
+function moveProjectPlaceId(from,to){
+ try{
+  const placeId=localStorage.getItem(from);
+  if(placeId!==null){if(localStorage.getItem(to)===null)localStorage.setItem(to,placeId);localStorage.removeItem(from)}
+ }catch(e){log('Could not move saved publishing details to the cloud project.','w')}
+}
 function updateUser(){const im=$('#uimg');$('#uname').textContent=me.signedIn?me.name:'Sign in';im.hidden=!(me.signedIn&&me.picture);if(me.signedIn&&me.picture)im.src=me.picture}
 async function loadMe(){
  if(location.protocol==='file:'){me={configured:false,signedIn:false,reachable:false};updateUser();return}
@@ -394,7 +408,7 @@ async function loadProjects(){
 async function openProject(id){
  try{
   const p=await api(`/api/projects/${encodeURIComponent(id)}`);
-  restoreProject(p.project);currentProject={id:p.id,name:p.name};
+  restoreProject(p.project);currentProject={id:p.id,localKey:null,name:p.name};
   docs.splice(0);showDoc('vp');select(ws);showEditor();resize();log(`Opened "${p.name}"`)
  }catch(e){setStartMessage(e.message)}
 }
@@ -405,7 +419,7 @@ async function deleteProject(id,name){
 }
 function createNewProject(){
  dlg('New Experience','<label class="export-name">Experience name<input id="newname" type="text" value="Baseplate" maxlength="80"></label>',[
-  ['Create',()=>{const name=$('#newname').value.trim()||'Baseplate';closeDlg();root.forEach(r=>r.kids.slice().forEach(kill));ws.open=true;mk('Camera','Camera',ws);mk('Terrain','Terrain',ws);addBaseplate();mk('Part','Part',ws,{Position:[0,.5,0],Color:'#a3a2a5'});docs.splice(0);showDoc('vp');currentProject={id:null,name};select(ws);showEditor();resize();log(`Created "${name}"`)},1],
+  ['Create',()=>{const name=$('#newname').value.trim()||'Baseplate';closeDlg();root.forEach(r=>r.kids.slice().forEach(kill));ws.open=true;mk('Camera','Camera',ws);mk('Terrain','Terrain',ws);addBaseplate();mk('Part','Part',ws,{Position:[0,.5,0],Color:'#a3a2a5'});docs.splice(0);showDoc('vp');currentProject={id:null,localKey:newProjectKey(),name};select(ws);showEditor();resize();log(`Created "${name}"`)},1],
   ['Cancel',closeDlg]
  ]);
  setTimeout(()=>$('#newname')?.select(),0)
@@ -417,18 +431,37 @@ async function saveProject(){
  if(!me.projectStoreConfigured){dlg('Cloud saves unavailable','The server needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY before cloud saves can be used.',[['Close',closeDlg,1]]);return}
  saving=true;$('#save-project').disabled=true;
  try{
+  const oldProjectKey=projectPublishKey();
   const data={name:currentProject.name,project:projectData()};
   const p=currentProject.id
    ?await api(`/api/projects/${encodeURIComponent(currentProject.id)}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
    :await api('/api/projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-  currentProject={id:p.id,name:p.name};log(`Saved "${p.name}" to your Roblox account`);setStartMessage(`Saved "${p.name}".`);return p
+  if(currentProject.localKey)moveProjectPlaceId(oldProjectKey,projectPublishKey(p.id,null));
+  currentProject={id:p.id,localKey:null,name:p.name};log(`Saved "${p.name}" to your Roblox account`);setStartMessage(`Saved "${p.name}".`);return p
  }catch(e){dlg('Save failed',e.message,[['Close',closeDlg,1]])}
  finally{saving=false;$('#save-project').disabled=false}
 }
 $('#start-new').onclick=createNewProject;$('#start-refresh').onclick=showStart;
 $('#start-login').onclick=async()=>{await loadMe();if(me.reachable&&me.configured)location.href='/auth/login';else setStartMessage('Roblox sign-in is unavailable. Configure the Node server OAuth settings first.')};
 $('#save-project').onclick=saveProject;
-function publishForm(){return `<p>Publish a Roblox place owned by your account. Create an Open Cloud API key with <code>universe:publish</code> access and enter its Place ID below. The key is sent only to this server for this request and is not saved.</p><label class="export-name">Place ID<input id="place-id" inputmode="numeric" autocomplete="off"></label><label class="export-name">Open Cloud API key<input id="publish-key" type="password" autocomplete="off"></label><small><a href="https://create.roblox.com/dashboard/credentials" target="_blank" rel="noopener">Manage API keys</a></small><div id="publish-status" role="status"></div>`}
+function forgetPublishSettings(){
+ const placeId=$('#place-id').value.trim();
+ try{if(/^\d+$/.test(placeId))localStorage.removeItem(placePublishKey(placeId));localStorage.removeItem(projectPublishKey());$('#publish-key').value='';$('#forget-publish-key').disabled=true;$('#publish-status').textContent='Saved API key removed from this device.'}
+ catch(e){$('#publish-status').textContent='Could not remove the saved key from this browser.'}
+}
+let selectedPublishPlace='';
+function selectPublishPlace(){
+ const placeId=$('#place-id').value.trim();
+ if(placeId!==selectedPublishPlace){$('#publish-key').value='';selectedPublishPlace=placeId}
+ $('#forget-publish-key').disabled=true;
+ if(!/^\d+$/.test(placeId)){if(placeId)$('#publish-status').textContent='Place ID must contain digits only.';return}
+ try{
+  const saved=localStorage.getItem(placePublishKey(placeId));
+  if(saved){$('#publish-key').value=saved;$('#forget-publish-key').disabled=false;$('#publish-status').textContent='Saved API key for this Place ID on this device.'}
+  else $('#publish-status').textContent='Enter an API key to remember it for this Place ID.'
+ }catch(e){$('#publish-status').textContent='Browser storage is unavailable; the API key cannot be remembered.'}
+}
+function publishForm(){return `<p>Use an Open Cloud API key with <code>universe:publish</code> access and the target Place ID. After a successful upload, this browser remembers the key for that Place ID and this editor experience. It is not synced to your account. Browser storage is not encrypted; use only a device and browser profile you trust.</p><label class="export-name">Place ID<input id="place-id" inputmode="numeric" autocomplete="off"></label><label class="export-name">Open Cloud API key<input id="publish-key" type="password" autocomplete="new-password"></label><button id="forget-publish-key" type="button" disabled>Forget saved key</button><small><a href="https://create.roblox.com/dashboard/credentials" target="_blank" rel="noopener">Manage API keys</a></small><div id="publish-status" role="status"></div>`}
 async function publishProject(){
  const placeId=$('#place-id').value.trim(),status=$('#publish-status');let key=$('#publish-key').value.trim();
  if(!/^\d+$/.test(placeId)||!key){status.textContent='Enter a numeric Place ID and an API key.';return}
@@ -437,12 +470,18 @@ async function publishProject(){
  status.textContent='Uploading place…';
  try{
   const result=await api('/api/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({placeId,apiKey:key,project:projectData()})});
-  status.textContent=result.message||'Roblox accepted the place upload.';
+  let rememberWarning='';
+  try{
+   localStorage.setItem(placePublishKey(placeId),key);
+   localStorage.setItem(projectPublishKey(),placeId);
+   $('#forget-publish-key').disabled=false
+  }catch(e){rememberWarning=' The upload was accepted, but this browser could not remember the key.'}
+  status.textContent=(result.message||'Roblox accepted the place upload.')+rememberWarning;
   if(result.operationId){
    for(let i=0;i<20;i++){
     await new Promise(resolve=>setTimeout(resolve,1500));
     const state=await api('/api/publish-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operationId:result.operationId,apiKey:key})});
-    if(state.done){status.textContent=state.error?`Publish failed: ${state.error}`:'Roblox finished processing the place.';break}
+    if(state.done){status.textContent=(state.error?`Publish failed: ${state.error}`:'Roblox finished processing the place.')+rememberWarning;break}
    }
   }
  }catch(e){status.textContent=e.message}
@@ -462,7 +501,13 @@ async function openPublish(){await loadMe();
  }
  if(!me.configured)return dlg('Roblox sign-in unavailable',`The server is running, but OAuth is not configured. Set ROBLOX_CLIENT_ID, ROBLOX_CLIENT_SECRET and REDIRECT_URI on the server, then restart it.<br><br>You can still export the current project.<br><br>${projectNameField}`,[['Export project',exportProject,1],['Close',closeDlg]]);
  if(!me.signedIn)return dlg('Sign in with Roblox','Continue to Roblox, then provide your own Open Cloud API key when publishing. Sign-in alone does not grant publishing access.',[['Sign in with Roblox',()=>location.href='/auth/login',1],['Export project',exportProject],['Cancel',closeDlg]]);
- dlg('Publish to Roblox',`Signed in as <b>${me.name.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</b>.<br><br>${publishForm()}`,[['Publish',publishProject,1],['Export project',exportProject],['Close',closeDlg]])}
+ dlg('Publish to Roblox',`Signed in as <b>${me.name.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</b>.<br><br>${publishForm()}`,[['Publish',publishProject,1],['Export project',exportProject],['Close',closeDlg]]);
+ selectedPublishPlace='';
+ $('#place-id').oninput=selectPublishPlace;
+ try{$('#place-id').value=getProjectPlaceId();selectPublishPlace()}
+ catch(e){$('#forget-publish-key').disabled=false;$('#publish-status').textContent=e.message}
+ $('#forget-publish-key').onclick=forgetPublishSettings
+}
 $('#user').onclick=openPublish;$('#pub').addEventListener('pointerdown',e=>{if(e.target.id==='pub')closeDlg()});
 /* ---------- landscape lock (works where the WebView/browser allows it) ---------- */
 const lockLand=async()=>{try{if(isTouch&&!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen()}catch(e){}
