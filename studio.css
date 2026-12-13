@@ -149,6 +149,8 @@ body.play #doctabs .dt:not(:first-child){display:none}
 #pub[hidden]{display:none}
 #pubb{padding:10px 14px;line-height:1.45;color:#ccc}
 #pubb input{width:100%;height:24px;margin-top:6px;background:var(--in);border:1px solid #3a3a3a;padding:0 6px;outline:0}
+.export-name{display:block;margin-top:10px}
+#pubb .export-name input{display:block}
 #pub .dlg{width:300px}
 #pub .dlg button.pri{background:#0b5ba5;border-color:#0d99ff}
 #settings{position:fixed;inset:0;z-index:80;background:#0008;display:flex;align-items:center;justify-content:center}

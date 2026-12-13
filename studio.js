@@ -344,7 +344,7 @@ async function loadMe(){
  updateUser()}
 function dlg(title,html,btns){$('#pubh').textContent=title;$('#pubb').innerHTML=html;const b=$('#pubbtn');b.innerHTML='';btns.forEach(([l,f,pri])=>{const x=E('button',pri?'pri':'');x.textContent=l;x.onclick=f;b.append(x)});$('#pub').hidden=false}
 const closeDlg=()=>$('#pub').hidden=true;
-const projectNameField='<label>Project name<input id="gname" type="text" value="Baseplate"></label>';
+const projectNameField='<label class="export-name">Project name<input id="gname" type="text" value="Baseplate"></label>';
 function exportProject(){const n=($('#gname')?.value||'Baseplate').trim()||'Baseplate',a=E('a');
  a.href=URL.createObjectURL(new Blob([JSON.stringify({name:n,owner:me.signedIn?me.sub:null,workspace:ser(ws)})],{type:'application/json'}));
  a.download=n.replace(/[^\w-]+/g,'_')+'.studio.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
@@ -353,12 +353,17 @@ async function openPublish(){await loadMe();
  if(!me.reachable){
   const reason=location.protocol==='file:'
    ?'You opened index.html directly. Roblox sign-in needs the Node server: run npm start in the project folder, then open http://localhost:3000.'
-   :'This site has no Roblox OAuth server configured. Deploy server.js with the Roblox OAuth environment variables, or run npm start and open http://localhost:3000.';
-  return dlg('Roblox sign-in unavailable',`${reason}<br><br>This editor can export its current project while offline.${projectNameField}`,[['Export project',exportProject,1],['Close',closeDlg]]);
+   :location.hostname.endsWith('.github.io')
+    ?'This page is hosted on GitHub Pages, which only serves static files and cannot run server.js. Wi-Fi is not the problem. Deploy this repo as a Node web service and open that service URL.'
+    :'This site has no Roblox OAuth server configured. Deploy server.js with the Roblox OAuth environment variables, or run npm start and open http://localhost:3000.';
+  const actions=location.hostname.endsWith('.github.io')
+   ?[['Deploy Node backend',()=>window.open('https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fstephanossarantos-hue%2FNeri-Studio','_blank','noopener'),1],['Export project',exportProject],['Close',closeDlg]]
+   :[['Export project',exportProject,1],['Close',closeDlg]];
+  return dlg('Roblox sign-in unavailable',`${reason}<br><br>This editor can export its current project while offline.<br><br>${projectNameField}`,actions);
  }
- if(!me.configured)return dlg('Roblox sign-in unavailable',`The server is running, but OAuth is not configured. Set ROBLOX_CLIENT_ID, ROBLOX_CLIENT_SECRET and REDIRECT_URI on the server, then restart it.<br><br>You can still export the current project.${projectNameField}`,[['Export project',exportProject,1],['Close',closeDlg]]);
+ if(!me.configured)return dlg('Roblox sign-in unavailable',`The server is running, but OAuth is not configured. Set ROBLOX_CLIENT_ID, ROBLOX_CLIENT_SECRET and REDIRECT_URI on the server, then restart it.<br><br>You can still export the current project.<br><br>${projectNameField}`,[['Export project',exportProject,1],['Close',closeDlg]]);
  if(!me.signedIn)return dlg('Sign in with Roblox','Continue to Roblox to sign in. This grants account identity only; it does not publish an experience.',[['Sign in with Roblox',()=>location.href='/auth/login',1],['Export project',exportProject],['Cancel',closeDlg]]);
- dlg('Publish to Roblox',`Signed in as <b id="pn1"></b> (@<span id="pn2"></span>).<br><br>This editor currently exports a .studio.json project; it does not upload a Roblox experience.${projectNameField}`,[['Export project',exportProject,1],['Sign out',()=>location.href='/auth/logout'],['Close',closeDlg]]);
+ dlg('Publish to Roblox',`Signed in as <b id="pn1"></b> (@<span id="pn2"></span>).<br><br>This editor currently exports a .studio.json project; it does not upload a Roblox experience.<br><br>${projectNameField}`,[['Export project',exportProject,1],['Sign out',()=>location.href='/auth/logout'],['Close',closeDlg]]);
  $('#pn1').textContent=me.name;$('#pn2').textContent=me.username}
 $('#user').onclick=openPublish;$('#pub').addEventListener('pointerdown',e=>{if(e.target.id==='pub')closeDlg()});loadMe();
 /* ---------- landscape lock (works where the WebView/browser allows it) ---------- */

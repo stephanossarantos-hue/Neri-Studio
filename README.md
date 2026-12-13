@@ -9,12 +9,20 @@ Play: WASD move, Space jump, right-drag camera, Esc menu, / or Enter chat.
 Touch: drag = look, pinch = zoom, tap = select; Play shows joystick + jump.
 
 ROBLOX SIGN-IN AND PROJECT EXPORT
-1. Create an OAuth 2.0 app in the Roblox Creator Dashboard. Scopes: openid, profile.
-   Redirect URL: https://YOUR-HOST/auth/callback  (local test: http://localhost:3000/auth/callback)
-2. Run the server (Node 18+):
-   ROBLOX_CLIENT_ID=... ROBLOX_CLIENT_SECRET=... REDIRECT_URI=https://YOUR-HOST/auth/callback node server.js
-3. Open the server address (for local testing: http://localhost:3000). Do not open index.html
-   directly or host only the static files; OAuth requires server.js and its environment variables.
+
+GitHub Pages is static hosting; it cannot run the OAuth server. To host this app with its backend,
+[create a Render Blueprint from this repository](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fstephanossarantos-hue%2FNeri-Studio)
+or select the repository from Render's dashboard:
+1. Deploy the Blueprint using `render.yaml`.
+2. After Render gives the service a URL, create an OAuth 2.0 app in the Roblox Creator Dashboard.
+   Add `https://YOUR-SERVICE.onrender.com/auth/callback` as its redirect URL and request `openid`
+   and `profile` scopes.
+3. In the Render service's Environment settings, set `ROBLOX_CLIENT_ID`, `ROBLOX_CLIENT_SECRET`,
+   and `REDIRECT_URI` to the values from the OAuth app and the exact callback URL. Redeploy.
+4. Open the Render service URL, not the GitHub Pages URL.
+
+For local testing (Node 18+), set those three environment variables and run `npm start`, then open
+http://localhost:3000. Do not open index.html directly for Roblox sign-in.
 
 The current editor exports its custom .studio.json project format. Roblox sign-in identifies the
 account, but this project format is not a Roblox place file and the app does not upload/publish an
