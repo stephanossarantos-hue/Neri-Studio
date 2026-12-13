@@ -1,16 +1,13 @@
-// Tiny server: serves the editor + "Sign in with Roblox" (OAuth 2.0 code flow with PKCE).
-// Needs Node 18+. No dependencies.  Config via environment variables:
-//   ROBLOX_CLIENT_ID, ROBLOX_CLIENT_SECRET, REDIRECT_URI (e.g. https://yourhost/auth/callback), PORT
-const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+// Serves the editor and proxies Roblox Open Cloud place publishing.
+// Needs Node 18+. No dependencies. Configure PORT when required by the host.
+const http=require('http'),fs=require('fs'),path=require('path');
 const {toPlaceXml}=require('./place-xml');
-const {ROBLOX_CLIENT_ID:CID,ROBLOX_CLIENT_SECRET:SECRET,REDIRECT_URI:REDIR,PORT=3000}=process.env;
-const configured=!!(CID&&SECRET&&REDIR),b64=b=>b.toString('base64url');
-const pending=new Map(),sessions=new Map(),ROOT=__dirname;
+const {PORT=3000}=process.env;
+const ROOT=__dirname;
 const serviceClasses=new Set(['Workspace','Players','Lighting','MaterialService','ReplicatedFirst','ReplicatedStorage','ServerScriptService','ServerStorage','StarterGui','StarterPack','StarterPlayer','Teams','SoundService','TextChatService']);
 const childClasses=new Set(['Part','Model','Folder','Script','LocalScript','ModuleScript','PointLight','Camera','Terrain']);
 const OK=new Set(['index.html','manifest.json','studio.css','studio.js','three.min.js','tutvideo.mp4']),DIRS=['css','js','vendor'];
 const MIME={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.mp4':'video/mp4'};
-const cookie=r=>Object.fromEntries((r.headers.cookie||'').split(';').map(c=>c.trim().split('=')).filter(a=>a[0]));
 const send=(res,code,body,type='text/plain',h={})=>{res.writeHead(code,{'Content-Type':type,...h});res.end(body)};
 const json=(res,o,code=200)=>send(res,code,JSON.stringify(o),'application/json',{'Cache-Control':'no-store'});
 const fail=(res,code,error)=>json(res,{error},code);
@@ -32,30 +29,11 @@ function validateProject(project){
  project.roots.forEach(node=>walk(node,0,true));
  if(!project.roots.some(node=>node.cls==='Workspace'))throw new Error('Experience is missing its Workspace service.');
 }
-function currentUser(req){return sessions.get(cookie(req).sid)}
 http.createServer(async(req,res)=>{
  const u=new URL(req.url,'http://x'),p=u.pathname;
  try{
- if(p==='/auth/me'){const s=currentUser(req);return json(res,{configured,signedIn:!!s,...(s||{})})}
- if(p==='/auth/login'){
-  if(!configured)return send(res,503,'Sign-in is not configured on this server.');
-  const verifier=b64(crypto.randomBytes(32)),state=b64(crypto.randomBytes(16)),challenge=b64(crypto.createHash('sha256').update(verifier).digest());
-  pending.set(state,{verifier,t:Date.now()});
-  const q=new URLSearchParams({client_id:CID,redirect_uri:REDIR,scope:'openid profile',response_type:'code',code_challenge:challenge,code_challenge_method:'S256',state});
-  return send(res,302,'',  'text/plain',{Location:'https://apis.roblox.com/oauth/v1/authorize?'+q})}
- if(p==='/auth/callback'){
-  const st=pending.get(u.searchParams.get('state'));pending.delete(u.searchParams.get('state'));
-  if(!st||Date.now()-st.t>600000||!u.searchParams.get('code'))return send(res,400,'Sign-in failed or expired. Go back and try again.');
-  const tr=await fetch('https://apis.roblox.com/oauth/v1/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
-   body:new URLSearchParams({grant_type:'authorization_code',code:u.searchParams.get('code'),code_verifier:st.verifier,client_id:CID,client_secret:SECRET,redirect_uri:REDIR})});
-  const tok=await tr.json();if(!tok.access_token)return send(res,400,'Roblox did not return a token.');
-  const ui=await (await fetch('https://apis.roblox.com/oauth/v1/userinfo',{headers:{Authorization:'Bearer '+tok.access_token}})).json();
-  const sid=b64(crypto.randomBytes(24));sessions.set(sid,{sub:ui.sub,name:ui.name||ui.preferred_username,username:ui.preferred_username,picture:ui.picture||''});
-  return send(res,302,'','text/plain',{Location:'/','Set-Cookie':`sid=${sid}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${REDIR.startsWith('https')?'; Secure':''}`})}
- if(p==='/auth/logout'){sessions.delete(cookie(req).sid);return send(res,302,'','text/plain',{Location:'/','Set-Cookie':'sid=; Path=/; Max-Age=0'})}
+ if(p==='/health')return json(res,{ok:true});
  if(p.startsWith('/api/')){
-  const user=currentUser(req);
-  if(!user)return fail(res,401,'Sign in with Roblox first.');
   if(p==='/api/publish'&&req.method==='POST'){
    const body=await readJson(req);const placeId=String(body.placeId||''),apiKey=String(body.apiKey||'');
    if(!/^\d{1,20}$/.test(placeId)||apiKey.length<8||apiKey.length>512||/[\r\n]/.test(apiKey))return fail(res,400,'Enter a valid Place ID and Open Cloud API key.');
@@ -111,4 +89,4 @@ http.createServer(async(req,res)=>{
   console.error('Request failed.');
   return fail(res,500,'The request could not be completed. Please try again.');
  }
-}).listen(PORT,()=>console.log(`Studio on http://localhost:${PORT}  sign-in ${configured?'ENABLED':'not configured (set ROBLOX_CLIENT_ID / ROBLOX_CLIENT_SECRET / REDIRECT_URI)'}`));
+}).listen(PORT,()=>console.log(`Studio on http://localhost:${PORT}`));

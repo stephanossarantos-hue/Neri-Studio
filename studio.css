@@ -166,9 +166,8 @@ body.play #doctabs .dt:not(:first-child){display:none}
 #rot{position:fixed;inset:0;z-index:99;background:#1f1f1f;color:#ddd;display:none;align-items:center;justify-content:center;font-size:16px;text-align:center;padding:20px}
 @media (orientation:portrait) and (pointer:coarse){#rot{display:flex}#rot[hidden]{display:flex}}
 
-#user{margin-left:auto;display:flex;align-items:center;gap:6px;padding:0 10px;height:22px;color:#ccc;cursor:default}
+#user{margin-left:auto;display:flex;align-items:center;gap:6px;padding:0 10px;height:22px;color:#ccc;cursor:default;background:none;border:0}
 #user:hover{background:var(--hv);color:#fff}
-#uimg{width:18px;height:18px;border-radius:50%;background:#555}
 .settings-button{width:26px;height:22px;display:grid;place-items:center;color:#bbb;flex:none}
 .settings-button:hover,.settings-button:focus-visible{background:var(--hv);color:#fff;outline:0}
 .settings-button svg{width:15px;height:15px}

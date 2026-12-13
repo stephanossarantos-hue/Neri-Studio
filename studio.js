@@ -347,8 +347,7 @@ function editStep(dt){const sp=(keys.ShiftLeft?5:28)*dt,f=(keys.KeyW?1:0)-(keys.
 let last=performance.now();
 (function loop(t){requestAnimationFrame(loop);const dt=Math.min((t-last)/1000,.05);last=t;if(document.body.classList.contains('start'))return;if(activeDoc==='vp'||mode==='play'){if(mode==='play'&&pl)playStep(dt);else editStep(dt);ren.render(scene,cam)}})(last);
 
-/* ---------- Roblox sign-in + publish ---------- */
-let me={configured:false,signedIn:false,reachable:false};
+/* ---------- Roblox publishing ---------- */
 const newProjectKey=()=>crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random().toString(36).slice(2)}`;
 let currentProject={id:null,localKey:newProjectKey(),name:'Baseplate'},saving=false;
 const LOCAL_PROJECTS_KEY='neri-studio.projects.v1';
@@ -378,12 +377,6 @@ function moveProjectPlaceId(from,to){
   if(placeId!==null){if(localStorage.getItem(to)===null)localStorage.setItem(to,placeId);localStorage.removeItem(from)}
  }catch(e){log('Could not move saved publishing details to the cloud project.','w')}
 }
-function updateUser(){const im=$('#uimg');$('#uname').textContent=me.signedIn?me.name:'Sign in';im.hidden=!(me.signedIn&&me.picture);if(me.signedIn&&me.picture)im.src=me.picture}
-async function loadMe(){
- if(location.protocol==='file:'){me={configured:false,signedIn:false,reachable:false};updateUser();return}
- try{const r=await fetch('/auth/me',{cache:'no-store'});if(!r.ok)throw new Error(`OAuth status returned ${r.status}`);me=Object.assign({reachable:true},await r.json())}
- catch(e){me={configured:false,signedIn:false,reachable:false}}
- updateUser();$('#start-user').textContent='Saved in this browser and on this device'}
 async function api(url,options={}){
  const r=await fetch(url,{cache:'no-store',...options}),body=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(body.error||`Request failed (${r.status})`);
@@ -450,7 +443,6 @@ async function saveProject(){
  finally{saving=false;$('#save-project').disabled=false}
 }
 $('#start-new').onclick=createNewProject;$('#start-refresh').onclick=showStart;
-$('#start-login').onclick=async()=>{await loadMe();if(me.reachable&&me.configured)location.href='/auth/login';else setStartMessage('Roblox sign-in is unavailable. Configure the Node server OAuth settings first.')};
 $('#save-project').onclick=saveProject;
 function forgetPublishSettings(){
  const placeId=$('#place-id').value.trim();
@@ -495,21 +487,11 @@ async function publishProject(){
  }catch(e){status.textContent=e.message}
  finally{key='';if(button)button.disabled=false}
 }
-async function openPublish(){await loadMe();
- if(!me.reachable){
-  const reason=location.protocol==='file:'
-   ?'You opened index.html directly. Roblox sign-in needs the Node server: run npm start in the project folder, then open http://localhost:3000.'
-   :location.hostname.endsWith('.github.io')
-    ?'This page is hosted on GitHub Pages, which only serves static files and cannot run server.js. Wi-Fi is not the problem. Deploy this repo as a Node web service and open that service URL.'
-    :'This site has no Roblox OAuth server configured. Deploy server.js with the Roblox OAuth environment variables, or run npm start and open http://localhost:3000.';
-  const actions=location.hostname.endsWith('.github.io')
-   ?[['Deploy Node backend',()=>window.open('https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fstephanossarantos-hue%2FNeri-Studio','_blank','noopener'),1],['Export project',exportProject],['Close',closeDlg]]
-   :[['Export project',exportProject,1],['Close',closeDlg]];
-  return dlg('Roblox sign-in unavailable',`${reason}<br><br>This editor can export its current project while offline.<br><br>${projectNameField}`,actions);
+function openPublish(){
+ if(location.protocol==='file:'||location.hostname.endsWith('.github.io')){
+  return dlg('Publishing needs the Node app','The API-key flow does not need Roblox sign-in, but publishing must go through the Node server. Run npm start and open http://localhost:3000, or deploy this repository to Render and use its service URL. Your experience can still be exported here.',[['Export project',exportProject,1],['Close',closeDlg]])
  }
- if(!me.configured)return dlg('Roblox sign-in unavailable',`The server is running, but OAuth is not configured. Set ROBLOX_CLIENT_ID, ROBLOX_CLIENT_SECRET and REDIRECT_URI on the server, then restart it.<br><br>You can still export the current project.<br><br>${projectNameField}`,[['Export project',exportProject,1],['Close',closeDlg]]);
- if(!me.signedIn)return dlg('Sign in with Roblox','Continue to Roblox, then provide your own Open Cloud API key when publishing. Sign-in alone does not grant publishing access.',[['Sign in with Roblox',()=>location.href='/auth/login',1],['Export project',exportProject],['Cancel',closeDlg]]);
- dlg('Publish to Roblox',`Signed in as <b>${me.name.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</b>.<br><br>${publishForm()}`,[['Publish',publishProject,1],['Export project',exportProject],['Close',closeDlg]]);
+ dlg('Publish to Roblox',publishForm(),[['Publish',publishProject,1],['Export project',exportProject],['Close',closeDlg]]);
  $('#api-help-toggle').onclick=()=>{
   const section=$('#api-help'),expanded=section.hidden;
   section.hidden=!expanded;$('#api-help-toggle').setAttribute('aria-expanded',String(expanded));
@@ -530,5 +512,5 @@ const lockLand=async()=>{try{if(isTouch&&!document.fullscreenElement&&document.d
 lockLand();$('#rot').addEventListener('click',lockLand);
 addEventListener('pointerdown',()=>{if(isTouch&&!document.fullscreenElement)lockLand()});
 /* ---------- init ---------- */
-drawRibbon();drawDocs();renderTree();select(ws.kids[3]);resize();log('Baseplate template loaded.');loadProjects();loadMe();
+drawRibbon();drawDocs();renderTree();select(ws.kids[3]);resize();log('Baseplate template loaded.');loadProjects();
 })();
